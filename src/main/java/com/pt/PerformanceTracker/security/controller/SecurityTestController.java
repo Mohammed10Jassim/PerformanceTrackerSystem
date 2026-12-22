@@ -34,13 +34,13 @@ public class SecurityTestController {
 
         /*
          * Map.of(...) rejects null values, so a Keycloak user without a
-         * family_name (single-name users) used to get HTTP 500 here.
+         * family_name (single-name users) used   to  get HTTP 500 here.
          * LinkedHashMap keeps the same keys and order and allows nulls.
          */
         Map<String, String> body = new LinkedHashMap<>();
         body.put("keycloakId", String.valueOf(keycloakId));
         body.put("firstName", firstName);
-        body.put("lastName", lastName);
+           body.put("lastName", lastName);
         body.put("email", String.valueOf(email));
 
         return ResponseEntity.ok(body);
