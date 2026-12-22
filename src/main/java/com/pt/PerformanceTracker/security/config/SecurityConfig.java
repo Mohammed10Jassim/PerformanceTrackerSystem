@@ -1,6 +1,8 @@
 package com.pt.PerformanceTracker.security.config;
 
+import com.pt.PerformanceTracker.organization.user.repository.UserRepository;
 import com.pt.PerformanceTracker.security.converter.KeycloakJwtRoleConverter;
+import com.pt.PerformanceTracker.security.filter.DeactivatedAccountFilter;
 import com.pt.PerformanceTracker.security.handler.CustomAccessDeniedHandler;
 import com.pt.PerformanceTracker.security.handler.CustomAuthenticationEntrypoint;
 import lombok.RequiredArgsConstructor;
@@ -11,10 +13,12 @@ import org.springframework.security.config.annotation.method.configuration.Enabl
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
+import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+import tools.jackson.databind.ObjectMapper;
 
 import java.util.List;
 
@@ -25,6 +29,8 @@ public class SecurityConfig
 {
     private final CustomAuthenticationEntrypoint authenticationEntrypoint;
     private final CustomAccessDeniedHandler accessDeniedHandler;
+    private final UserRepository userRepository;
+    private final ObjectMapper objectMapper;
 
     @Value("${app.cors.allowed-origins:http://localhost:3000,http://localhost:5173}")
     private String allowedOrigins;
@@ -52,6 +58,7 @@ public class SecurityConfig
                         .anyRequest().authenticated())
                 .exceptionHandling(exception -> exception.authenticationEntryPoint(authenticationEntrypoint).accessDeniedHandler(accessDeniedHandler))
                 .oauth2ResourceServer(oauth2 -> oauth2.jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter())))
+                .addFilterAfter(new DeactivatedAccountFilter(userRepository, objectMapper), BearerTokenAuthenticationFilter.class)
                 .build();
     }
 

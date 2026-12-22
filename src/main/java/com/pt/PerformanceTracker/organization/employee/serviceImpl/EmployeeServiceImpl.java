@@ -15,7 +15,9 @@ import com.pt.PerformanceTracker.organization.employee.mapper.EmployeeMapper;
 import com.pt.PerformanceTracker.organization.employee.repository.EmployeeRepository;
 import com.pt.PerformanceTracker.organization.employee.service.EmployeeService;
 import com.pt.PerformanceTracker.organization.user.entity.UserEntity;
+import com.pt.PerformanceTracker.organization.user.repository.UserRepository;
 import com.pt.PerformanceTracker.security.access.AccessScopeService;
+import com.pt.PerformanceTracker.security.keycloak.service.KeycloakUserService;
 import com.pt.PerformanceTracker.security.service.CustomUserService;
 
 import com.pt.PerformanceTracker.organization.employee.specification.EmployeeSpecification;
@@ -48,6 +50,10 @@ public class EmployeeServiceImpl implements EmployeeService
     private final AccessScopeService accessScopeService;
 
     private final CustomUserService customUserService;
+
+    private final UserRepository userRepository;
+
+    private final KeycloakUserService keycloakUserService;
 
 
     @Override
@@ -235,7 +241,20 @@ public class EmployeeServiceImpl implements EmployeeService
         }
         employee.setActive(false);
 
-        return employeeMapper.toResponse(employeeRepository.save(employee));
+        EmployeeEntity savedEmployee = employeeRepository.save(employee);
+
+        /*
+         * A deactivated employee must also lose their login. Flush the PMS change
+         * first; if Keycloak then fails, the transaction rolls back so both stay in sync.
+         */
+        userRepository.findByEmployeeId(employeeId).ifPresent(user ->
+        {
+            user.setEnabled(false);
+            userRepository.saveAndFlush(user);
+            keycloakUserService.updateUserEnabled(user.getKeycloakId(), false);
+        });
+
+        return employeeMapper.toResponse(savedEmployee);
     }
 
 
