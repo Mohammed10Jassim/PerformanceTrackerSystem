@@ -18,6 +18,9 @@ public class KeycloakUserSyncResult {
     private int skipped;
     private int failed;
 
+    /** Number of user_roles rows added by this sync. */
+    private int rolesAdded;
+
     @Builder.Default
     private List<String> createdUsers = new ArrayList<>();
 
@@ -29,4 +32,16 @@ public class KeycloakUserSyncResult {
 
     @Builder.Default
     private List<String> failedUsers = new ArrayList<>();
+
+    /** Roles copied from Keycloak to PMS, per user. */
+    @Builder.Default
+    private List<String> roleChanges = new ArrayList<>();
+
+    /** Roles stored in PMS that Keycloak does not grant. Reported, never removed. */
+    @Builder.Default
+    private List<String> rolesOnlyInPms = new ArrayList<>();
+
+    /** Keycloak client roles with no row in the PMS roles table. Skipped. */
+    @Builder.Default
+    private List<String> unknownRoles = new ArrayList<>();
 }

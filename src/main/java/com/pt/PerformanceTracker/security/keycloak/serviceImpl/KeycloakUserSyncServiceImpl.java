@@ -8,6 +8,8 @@ import com.pt.PerformanceTracker.security.keycloak.dto.KeycloakUserResponse;
 import com.pt.PerformanceTracker.security.keycloak.dto.KeycloakUserSyncResult;
 import com.pt.PerformanceTracker.security.keycloak.service.KeycloakUserService;
 import com.pt.PerformanceTracker.security.keycloak.service.KeycloakUserSyncService;
+import com.pt.PerformanceTracker.security.role.entity.RoleEntity;
+import com.pt.PerformanceTracker.security.role.repository.RoleRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -15,7 +17,12 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -25,6 +32,7 @@ public class KeycloakUserSyncServiceImpl
     private final KeycloakUserService keycloakUserService;
     private final UserRepository userRepository;
     private final EmployeeRepository employeeRepository;
+    private final RoleRepository roleRepository;
 
     @Override
     @Transactional
@@ -37,6 +45,13 @@ public class KeycloakUserSyncServiceImpl
         List<String> updatedUsers = new ArrayList<>();
         List<String> skippedUsers = new ArrayList<>();
         List<String> failedUsers = new ArrayList<>();
+        List<String> roleChanges = new ArrayList<>();
+        List<String> rolesOnlyInPms = new ArrayList<>();
+        Set<String> unknownRoles = new TreeSet<>();
+        int rolesAdded = 0;
+
+        Map<String, RoleEntity> pmsRoles = roleRepository.findAll().stream()
+                .collect(Collectors.toMap(RoleEntity::getName, Function.identity()));
 
         for (KeycloakUserResponse keycloakUser : keycloakUsers) {
 
@@ -66,6 +81,15 @@ public class KeycloakUserSyncServiceImpl
 
                 if (existingByKeycloakId.isPresent()) {
 
+                    // Read the roles first: if Keycloak fails, the user stays untouched.
+                    Set<String> keycloakRoles = keycloakUserService
+                            .getEffectiveClientRoles(keycloakUser.getId());
+
+                    rolesAdded += addMissingRoles(
+                            existingByKeycloakId.get(), email, keycloakRoles,
+                            pmsRoles, roleChanges, rolesOnlyInPms, unknownRoles
+                    );
+
                     updateExistingUser(
                             existingByKeycloakId.get(),
                             keycloakUser
@@ -94,6 +118,14 @@ public class KeycloakUserSyncServiceImpl
 
                     UserEntity user =
                             existingByEmail.get();
+
+                    Set<String> keycloakRoles = keycloakUserService
+                            .getEffectiveClientRoles(keycloakUser.getId());
+
+                    rolesAdded += addMissingRoles(
+                            user, email, keycloakRoles,
+                            pmsRoles, roleChanges, rolesOnlyInPms, unknownRoles
+                    );
 
                     updateExistingUser(
                             user,
@@ -135,21 +167,21 @@ public class KeycloakUserSyncServiceImpl
                  * 4. New Keycloak user + matching Employee.
                  *
                  * Ensure the default EMPLOYEE role exists
-                 * when the Keycloak user has no client roles.
+                 * when the Keycloak user has no client roles,
+                 * not even through a group or the default roles.
                  */
-                if (keycloakUser.getRoles() == null
-                        || keycloakUser.getRoles().isEmpty()) {
+                Set<String> keycloakRoles = keycloakUserService
+                        .getEffectiveClientRoles(keycloakUser.getId());
+
+                if (keycloakRoles.isEmpty()) {
 
                     keycloakUserService
                             .ensureEmployeeRole(
                                     keycloakUser.getId()
                             );
 
-                    keycloakUser =
-                            keycloakUserService
-                                    .findUserById(
-                                            keycloakUser.getId()
-                                    );
+                    keycloakRoles = keycloakUserService
+                            .getEffectiveClientRoles(keycloakUser.getId());
                 }
 
                 /*
@@ -168,6 +200,11 @@ public class KeycloakUserSyncServiceImpl
                                         )
                                 )
                                 .build();
+
+                rolesAdded += addMissingRoles(
+                        newUser, email, keycloakRoles,
+                        pmsRoles, roleChanges, rolesOnlyInPms, unknownRoles
+                );
 
                 UserEntity savedUser =
                         userRepository.save(newUser);
@@ -194,11 +231,63 @@ public class KeycloakUserSyncServiceImpl
                 .updated(updatedUsers.size())
                 .skipped(skippedUsers.size())
                 .failed(failedUsers.size())
+                .rolesAdded(rolesAdded)
                 .createdUsers(createdUsers)
                 .updatedUsers(updatedUsers)
                 .skippedUsers(skippedUsers)
                 .failedUsers(failedUsers)
+                .roleChanges(roleChanges)
+                .rolesOnlyInPms(rolesOnlyInPms)
+                .unknownRoles(new ArrayList<>(unknownRoles))
                 .build();
+    }
+
+    /**
+     * Adds the Keycloak roles the PMS user does not have yet. Never removes a role:
+     * roles that only exist in PMS are reported so an administrator can decide.
+     *
+     * @return number of roles added
+     */
+    private int addMissingRoles(
+            UserEntity user,
+            String email,
+            Set<String> keycloakRoles,
+            Map<String, RoleEntity> pmsRoles,
+            List<String> roleChanges,
+            List<String> rolesOnlyInPms,
+            Set<String> unknownRoles
+    ) {
+
+        Set<String> currentRoles = user.getRoles().stream()
+                .map(RoleEntity::getName)
+                .collect(Collectors.toSet());
+
+        Set<String> added = new TreeSet<>();
+
+        for (String roleName : keycloakRoles) {
+
+            RoleEntity role = pmsRoles.get(roleName);
+
+            if (role == null) {
+                unknownRoles.add(roleName);
+            } else if (!currentRoles.contains(roleName)) {
+                user.getRoles().add(role);
+                added.add(roleName);
+            }
+        }
+
+        if (!added.isEmpty()) {
+            roleChanges.add(email + " -> added " + String.join(", ", added));
+        }
+
+        Set<String> extra = new TreeSet<>(currentRoles);
+        extra.removeAll(keycloakRoles);
+
+        if (!extra.isEmpty()) {
+            rolesOnlyInPms.add(email + " -> " + String.join(", ", extra));
+        }
+
+        return added.size();
     }
 
     private void updateExistingUser(

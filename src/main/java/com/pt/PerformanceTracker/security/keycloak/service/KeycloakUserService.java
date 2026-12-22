@@ -34,4 +34,10 @@ public interface KeycloakUserService {
 
     void ensureEmployeeRole(String userId);
 
+    /**
+     * Client roles the user really has: direct ones plus those inherited from
+     * groups, composite roles and the realm default roles.
+     */
+    Set<String> getEffectiveClientRoles(String userId);
+
 }

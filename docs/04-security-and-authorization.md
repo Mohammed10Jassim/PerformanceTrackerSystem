@@ -94,7 +94,7 @@ assigned in the database.
 | `ProjectKpaEmployeeController` | `GET /project-kpa-employees/{id}`, `GET /project-kpa-employees` | `POST /project-kpa-employees/assign`, `PATCH /activate/{id}`, `PATCH /deactivate/{id}` | `ADMIN`, `HR_ADMIN`, `MANAGER` |
 | `ProjectKpaTaskController` | **all GET endpoints** (`/{taskId}`, list) | **all write endpoints** (`POST /create`, `PATCH /{taskId}`, `PATCH /activate/{taskId}`, `PATCH /deactivate/{taskId}`) | **NO `@PreAuthorize`** — any authenticated user may call them (scoped in service) |
 | `UserController` | `GET /users/{id}`, `GET /users/employee/{id}`, `GET /users` | `POST /users`, `PUT /users/{id}`, `PATCH /activate/{id}`, `PATCH /deactivate/{id}` | `ADMIN`, `HR_ADMIN` |
-| `KeycloakUserImportController` | `GET /keycloak/users` | `POST /keycloak/import-users`, `POST /keycloak/sync-users` | **none** — only `anyRequest().authenticated()` |
+| `KeycloakUserController` | `GET /keycloak/users`, `GET /keycloak/verify-users` | `POST /keycloak/sync-users` (also adds missing Keycloak roles to `user_roles`; never removes any) | `ADMIN`, `HR_ADMIN` |
 
 **Notes:**
 - `ProjectKpaController` uses **`HR_MANAGER`** (not `HR_ADMIN`). This is the only occurrence. If your

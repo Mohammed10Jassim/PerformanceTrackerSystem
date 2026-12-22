@@ -245,6 +245,21 @@ public class KeycloakUserServiceImpl implements KeycloakUserService {
         log.info("Assigned default EMPLOYEE role to Keycloak user {}", userId);
     }
 
+    @Override
+    public Set<String> getEffectiveClientRoles(String userId) {
+
+        validateUserId(userId);
+
+        return getUsersResource()
+                .get(userId)
+                .roles()
+                .clientLevel(getClientInternalId())
+                .listEffective()
+                .stream()
+                .map(RoleRepresentation::getName)
+                .collect(Collectors.toSet());
+    }
+
     private Set<String> getClientRoles(String userId) {
 
         return getUsersResource()
