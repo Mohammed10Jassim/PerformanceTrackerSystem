@@ -46,7 +46,7 @@ port 8081. Its hostname settings on the server were not reviewed for this note.
 | `/etc/nginx/conf.d/api-performance.rishikirti.com.conf` | API domain |
 | `/etc/nginx/sites-available/performance.rishikirti.com` | Frontend; also proxies `/api/` and public Keycloak paths |
 | `/etc/nginx/conf.d/00-pms-keycloak-admin.conf` | Rule that limits the Keycloak admin console |
-| `/etc/nginx/sites-available/performance-tracker` | Old `https://192.168.0.57` site |
+| `/etc/nginx/sites-available/performance-tracker` | Redirects the old `192.168.0.57` address to `https://performance.rishikirti.com` |
 
 ### Keycloak admin console
 
@@ -64,13 +64,14 @@ On `performance.rishikirti.com`, `/realms/master` returns 404.
 |--------|----------------------|
 | Backend release: employees can create tasks on their own KPAs (pull request #1) | `backups/20261223-181901/` and image `performance-tracker:rollback-20261223-181901` |
 | Keycloak admin restriction in nginx | `backups/nginx-20261223-183642/` |
+| Old address `192.168.0.57` redirects (301) to the new site | `backups/nginx-oldip-20261223-184635/` |
 
 The first backup holds the JAR, `.env`, `compose.yml` and a database dump. The domain switch itself (DNS, first nginx
 files, Keycloak hostname, frontend build) was done separately, and its backups are not recorded here.
 
 ## 5. Rollback
 
-These commands undo the two changes above. They do not move production back to IP addresses.
+These commands undo the three changes above. They do not move production back to IP addresses.
 
 Backend release:
 
@@ -95,6 +96,16 @@ nginx -t && systemctl reload nginx
 EOF
 ```
 
+Old address redirect (browsers may remember it until their cache is cleared):
+
+```bash
+sudo bash <<'EOF'
+set -e; B=/home/odoo/Perfomance-tracker/backups/nginx-oldip-20261223-184635
+cp -p $B/performance-tracker /etc/nginx/sites-available/
+nginx -t && systemctl reload nginx
+EOF
+```
+
 Never run `docker compose down -v`: it deletes the data volumes.
 
 ## 6. Development and builds
@@ -112,8 +123,6 @@ Dev does not use the domains.
 - [ ] Confirm from a phone on mobile data that the Keycloak admin console returns 403.
 - [ ] Confirm that the Users page and user sync still work after the admin restriction.
 - [ ] Remove `console.log(keycloak.token)` from the frontend. The live build still prints the login token.
-- [ ] Redirect `https://192.168.0.57` to `https://performance.rishikirti.com`. The old address still loads, but Keycloak
-      rejects it as a login redirect.
 - [ ] Bind ports 8080 and 8081 to `127.0.0.1`. Both are still reachable on the office network.
 - [ ] Ask the network admin to confirm that the router forwards only 80 and 443.
 - [ ] After a stable week, remove the IP addresses from `CORS_ALLOWED_ORIGINS`.
