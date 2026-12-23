@@ -21,7 +21,11 @@ public class ProjectKpaTaskController
 {
     private final ProjectKpaTaskService projectKpaTaskService;
 
-    @PreAuthorize("hasAnyRole('ADMIN', 'HR_ADMIN', 'MANAGER')")
+    /*
+     * EMPLOYEE may create tasks on their own KPA assignment only;
+     * ownership is enforced in the service.
+     */
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_ADMIN', 'MANAGER', 'EMPLOYEE')")
     @PostMapping("/create")
     public ResponseEntity<ProjectKpaTaskResponse> createTask(@Valid @RequestBody ProjectKpaTaskCreateRequest request)
     {
