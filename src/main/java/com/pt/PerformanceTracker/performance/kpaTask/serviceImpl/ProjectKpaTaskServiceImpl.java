@@ -113,6 +113,19 @@ public class ProjectKpaTaskServiceImpl
                                 + taskName);
             }
 
+            /*
+             * Reactivating a task is reserved for ADMIN / HR_ADMIN / MANAGER,
+             * so an employee cannot bring back a deactivated task by
+             * creating it again under the same name.
+             */
+            if (!isElevated(currentUser)) {
+
+                throw new IllegalArgumentException(
+                        "A deactivated task already exists with name: "
+                                + taskName
+                                + ". Use a different name or ask your manager to reactivate it");
+            }
+
             existingTask.setActive(true);
 
             existingTask.setDescription(
@@ -433,12 +446,7 @@ public class ProjectKpaTaskServiceImpl
          * the status of their own task. Sending the current name/description
          * back unchanged is accepted so a frontend can PATCH the whole object.
          */
-        boolean elevated =
-                accessScopeService.isAdmin(currentUser)
-                        || accessScopeService.isHrAdmin(currentUser)
-                        || accessScopeService.hasManagementRole(currentUser);
-
-        if (!elevated) {
+        if (!isElevated(currentUser)) {
 
             boolean renaming =
                     request.taskName() != null
@@ -610,6 +618,18 @@ public class ProjectKpaTaskServiceImpl
 
         recalculateCompletionPercentage(
                 assignment);
+    }
+
+
+    /**
+     * ADMIN / HR_ADMIN / MANAGER, as opposed to a plain EMPLOYEE.
+     */
+    private boolean isElevated(
+            UserEntity currentUser) {
+
+        return accessScopeService.isAdmin(currentUser)
+                || accessScopeService.isHrAdmin(currentUser)
+                || accessScopeService.hasManagementRole(currentUser);
     }
 
 
