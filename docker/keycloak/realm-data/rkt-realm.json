@@ -2811,7 +2811,8 @@
       "clientRoles" : {
         "realm-management" : [
           "query-users",
-          "manage-users"
+          "manage-users",
+          "view-clients"
         ]
       },
       "notBefore" : 0,

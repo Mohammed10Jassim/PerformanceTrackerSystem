@@ -102,11 +102,12 @@ The `performance-tracker` **client id is hardcoded** in
 | Service accounts | Enabled |
 | Client credentials | Enabled |
 | Standard flow | Disabled (not needed) |
-| Realm-management roles on the service account | `manage-users`, `query-users` |
+| Realm-management roles on the service account | `manage-users`, `query-users`, `view-clients` |
 
 The app authenticates against this client with `grant_type=client_credentials` to read and create
 users through the Admin REST API. Without `manage-users` / `query-users`, every
-`/keycloak/**` endpoint fails with 403.
+`/keycloak/**` endpoint fails with 403. Without `view-clients`, the app cannot look up the
+`performance-tracker` client, so changing a user's roles (`PUT /users/update/{userId}`) fails with 500.
 
 The client secret is **not** in any properties file. It is read from the `KEYCLOAK_ADMIN_CLIENT_SECRET`
 environment variable and must be supplied at runtime (see §5).
