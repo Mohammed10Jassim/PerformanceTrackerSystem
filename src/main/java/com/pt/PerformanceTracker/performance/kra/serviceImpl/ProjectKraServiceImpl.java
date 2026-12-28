@@ -276,10 +276,21 @@ public class ProjectKraServiceImpl implements ProjectKraService {
         accessScopeService.validateDepartmentAccess(departmentId);
 
         /*
+         * The project department the KRA will belong to after the update.
+         * Same as the current one unless a move was requested.
+         */
+        ProjectDepartmentEntity targetProjectDepartment =
+                resolveTargetProjectDepartment(kra, request);
+
+        boolean moved =
+                !targetProjectDepartment.getId()
+                        .equals(kra.getProjectDepartment().getId());
+
+        /*
          * Parent project department must be active.
          */
         if (!Boolean.TRUE.equals(
-                kra.getProjectDepartment().getActive())) {
+                targetProjectDepartment.getActive())) {
 
             throw new IllegalStateException(
                     "Project department is inactive");
@@ -289,7 +300,7 @@ public class ProjectKraServiceImpl implements ProjectKraService {
          * Parent project must be active.
          */
         if (!Boolean.TRUE.equals(
-                kra.getProjectDepartment()
+                targetProjectDepartment
                         .getProject()
                         .getActive())) {
 
@@ -298,35 +309,31 @@ public class ProjectKraServiceImpl implements ProjectKraService {
         }
 
 
+        boolean renamed =
+                request.kraName() != null
+                        && !request.kraName().isBlank()
+                        && !request.kraName()
+                        .equalsIgnoreCase(kra.getKraName());
+
+        String targetName =
+                renamed ? request.kraName() : kra.getKraName();
+
         /*
-         * Only check duplicate name when the KRA name
-         * is actually being changed.
-         *
-         * We cannot use:
-         *
-         * existsBy...AndIdNot(...)
-         *
-         * because that method does not exist in your
-         * current ProjectKraRepository.
+         * The name must be unique inside the target project department,
+         * so check it when the KRA is renamed or moved.
          */
-        if (request.kraName() != null
-                && !request.kraName().isBlank()
-                && !request.kraName()
-                .equalsIgnoreCase(kra.getKraName())) {
+        if ((renamed || moved)
+                && projectKraRepository
+                .existsByProjectDepartmentIdAndKraNameIgnoreCase(
+                        targetProjectDepartment.getId(),
+                        targetName)) {
 
-            boolean duplicate =
-                    projectKraRepository
-                            .existsByProjectDepartmentIdAndKraNameIgnoreCase(
-                                    kra.getProjectDepartment().getId(),
-                                    request.kraName());
-
-            if (duplicate) {
-                throw new IllegalArgumentException(
-                        "KRA already exists for this project department");
-            }
-
-            kra.setKraName(request.kraName());
+            throw new IllegalArgumentException(
+                    "KRA already exists for this project department");
         }
+
+        kra.setKraName(targetName);
+        kra.setProjectDepartment(targetProjectDepartment);
 
 
         /*
@@ -419,6 +426,61 @@ public class ProjectKraServiceImpl implements ProjectKraService {
         kra.setActive(false);
 
         projectKraRepository.save(kra);
+    }
+
+
+    /**
+     * Resolves the project department requested by an update.
+     *
+     * ADMIN / HR_ADMIN may change project and department.
+     * MANAGER may change only the project, and only to one
+     * assigned to the KRA's current department.
+     */
+    private ProjectDepartmentEntity resolveTargetProjectDepartment(
+            ProjectKraEntity kra,
+            ProjectKraUpdateRequest request) {
+
+        ProjectDepartmentEntity current =
+                kra.getProjectDepartment();
+
+        Long currentProjectId = current.getProject().getId();
+        Long currentDepartmentId = current.getDepartment().getId();
+
+        Long projectId =
+                request.projectId() != null
+                        ? request.projectId()
+                        : currentProjectId;
+
+        Long departmentId =
+                request.departmentId() != null
+                        ? request.departmentId()
+                        : currentDepartmentId;
+
+        if (!departmentId.equals(currentDepartmentId)) {
+
+            UserEntity currentUser =
+                    customUserService.getCurrentUser();
+
+            if (!accessScopeService.isAdmin(currentUser)
+                    && !accessScopeService.isHrAdmin(currentUser)) {
+
+                throw new AccessDeniedException(
+                        "You do not have permission to change the department of a KRA");
+            }
+        }
+
+        if (projectId.equals(currentProjectId)
+                && departmentId.equals(currentDepartmentId)) {
+            return current;
+        }
+
+        return projectDepartmentRepository
+                .findByProjectIdAndDepartmentId(projectId, departmentId)
+                .orElseThrow(() ->
+                        new IllegalArgumentException(
+                                "Project " + projectId
+                                        + " is not assigned to department "
+                                        + departmentId));
     }
 
 
