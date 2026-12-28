@@ -117,6 +117,7 @@ public class ProjectKpaServiceImpl implements ProjectKpaService {
             Long projectKraId,
             Long projectId,
             Long departmentId,
+            Long employeeId,
             String search,
             boolean activeOnly,
             Pageable pageable) {
@@ -150,6 +151,11 @@ public class ProjectKpaServiceImpl implements ProjectKpaService {
          */
         if (accessScopeService.isAdmin(currentUser)
                 || accessScopeService.isHrAdmin(currentUser)) {
+
+            specification =
+                    specification.and(
+                            ProjectKpaSpecification
+                                    .hasEmployeeAssignment(employeeId));
 
             return projectKpaRepository
                     .findAll(specification, pageable)
@@ -197,6 +203,11 @@ public class ProjectKpaServiceImpl implements ProjectKpaService {
                                                 authorizedDepartmentIds));
             }
 
+            specification =
+                    specification.and(
+                            ProjectKpaSpecification
+                                    .hasEmployeeAssignment(employeeId));
+
             return projectKpaRepository
                     .findAll(specification, pageable)
                     .map(projectKpaMapper::toResponse);
@@ -206,7 +217,7 @@ public class ProjectKpaServiceImpl implements ProjectKpaService {
         /*
          * EMPLOYEE
          *
-         * Ignore department/project/KRA scope supplied
+         * Ignore department/project/KRA/employee scope supplied
          * by the client as an authorization mechanism.
          *
          * Restrict the result to KPAs where the current

@@ -14,7 +14,7 @@ public interface ProjectKpaService
 
     ProjectKpaResponse getProjectKpaById(Long projectKpaId);
 
-    Page<ProjectKpaResponse> getProjectKpas(Long projectKraId, Long projectId, Long departmentId, String search, boolean activeOnly, Pageable pageable);
+    Page<ProjectKpaResponse> getProjectKpas(Long projectKraId, Long projectId, Long departmentId, Long employeeId, String search, boolean activeOnly, Pageable pageable);
 
     ProjectKpaResponse updateProjectKpa(Long projectKpaId, ProjectKpaUpdateRequest request);
 

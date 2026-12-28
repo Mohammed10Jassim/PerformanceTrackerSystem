@@ -12,6 +12,14 @@ public record ProjectKpaResponse(
 
         String description,
 
-        Boolean active
+        Boolean active,
+
+        Long projectId,
+
+        String projectName,
+
+        Long departmentId,
+
+        String departmentName
 ) {
 }

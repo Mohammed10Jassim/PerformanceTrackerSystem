@@ -89,7 +89,7 @@ assigned in the database.
 | `EmployeeController` | `GET /employees/{id}`, `GET /employees` | `POST /employees`, `PUT /employees/{id}`, `PATCH /activate/{id}`, `PATCH /deactivate/{id}` | `ADMIN`, `HR_ADMIN` |
 | `ProjectController` | `GET /projects/{id}`, `GET /projects`, `GET /projects/{id}/available-statuses` | `POST /projects/create`, `PATCH /{id}`, `PATCH /activate/{id}`, `PATCH /{id}/status`, `PATCH /deactivate/{id}` | `ADMIN`, `HR_ADMIN` |
 | `ProjectDepartmentController` | `GET /project-departments/{id}`, `GET /project-departments` | `POST /project-departments/assign`, `PATCH /activate/{id}`, `PATCH /deactivate/{id}` | `ADMIN`, `HR_ADMIN` |
-| `ProjectKraController` | `GET /project-kras/{kraId}`, `GET /project-kras` | `POST /project-kras/create`, `PATCH /{kraId}`, `PATCH /activate/{kraId}`, `PATCH /deactivate/{kraId}` | `ADMIN`, `HR_ADMIN`, `MANAGER` |
+| `ProjectKraController` | `GET /project-kras/{kraId}`, `GET /project-kras` | `POST /project-kras/create`, `PATCH /update/{kraId}` (`projectId` / `departmentId` optional; `MANAGER` cannot change the department; for `ADMIN` / `HR_ADMIN` a missing project-department assignment is created), `PATCH /activate/{kraId}`, `PATCH /deactivate/{kraId}` | `ADMIN`, `HR_ADMIN`, `MANAGER` |
 | `ProjectKpaController` | `GET /project-kpas/{projectKpaId}`, `GET /project-kpas` | `POST /project-kpas/create`, `PATCH /{projectKpaId}`, `PATCH /activate/{projectKpaId}`, `PATCH /deactivate/{projectKpaId}` | `ADMIN`, **`HR_MANAGER`**, `MANAGER` |
 | `ProjectKpaEmployeeController` | `GET /project-kpa-employees/{id}`, `GET /project-kpa-employees` | `POST /project-kpa-employees/assign`, `PATCH /activate/{id}`, `PATCH /deactivate/{id}` | `ADMIN`, `HR_ADMIN`, `MANAGER` |
 | `ProjectKpaTaskController` | **all GET endpoints** (`/{taskId}`, list) | **all write endpoints** (`POST /create`, `PATCH /{taskId}`, `PATCH /activate/{taskId}`, `PATCH /deactivate/{taskId}`) | **NO `@PreAuthorize`** — any authenticated user may call them (scoped in service) |
@@ -143,13 +143,13 @@ that project; else false → throws `SecurityException` (becomes HTTP 500).
 - `ADMIN`/`HR_ADMIN` → unfiltered
 - `MANAGER` → if `departmentId` provided → `validateDepartmentAccess(departmentId)`; else filter by
   authorised department IDs; empty set → `Page.empty(pageable)`
-- `EMPLOYEE` → filter by `hasEmployeeAssignment(employeeId)`
+- `EMPLOYEE` → KRAs of their own department(s), plus KRAs where they have an active KPA assignment
+- optional `employeeId` filter (also on `getProjectKpas`) → only for admins and managers; ignored for `EMPLOYEE`
 
 **Read access (`validateReadAccess`)**:
 - `ADMIN`/`HR_ADMIN` → allowed
 - `MANAGER` → `validateDepartmentAccess` on the KRA's department
-- `EMPLOYEE` → allowed only if there exists an **active** assignment to some KPA under that KRA for
-  that employee
+- `EMPLOYEE` → same scope as the list: own department(s) or an **active** assignment under that KRA
 - else → `SecurityException`
 
 **`ProjectKpaServiceImpl.getProjectKpas`** mirrors KRA. Employee scope uses `hasEmployeeAssignment`.

@@ -1,8 +1,10 @@
 package com.pt.PerformanceTracker.performance.kra.serviceImpl;
 
 
+import com.pt.PerformanceTracker.organization.projects.dto.ProjectDepartmentCreateRequest;
 import com.pt.PerformanceTracker.organization.projects.entity.ProjectDepartmentEntity;
 import com.pt.PerformanceTracker.organization.projects.repository.ProjectDepartmentRepository;
+import com.pt.PerformanceTracker.organization.projects.service.ProjectDepartmentService;
 import com.pt.PerformanceTracker.organization.user.entity.UserEntity;
 import com.pt.PerformanceTracker.performance.kra.dto.ProjectKraCreateRequest;
 import com.pt.PerformanceTracker.performance.kra.dto.ProjectKraResponse;
@@ -33,6 +35,7 @@ public class ProjectKraServiceImpl implements ProjectKraService {
 
     private final ProjectKraRepository projectKraRepository;
     private final ProjectDepartmentRepository projectDepartmentRepository;
+    private final ProjectDepartmentService projectDepartmentService;
     private final ProjectKraMapper projectKraMapper;
     private final AccessScopeService accessScopeService;
     private final CustomUserService customUserService;
@@ -131,6 +134,7 @@ public class ProjectKraServiceImpl implements ProjectKraService {
             Long projectDepartmentId,
             Long projectId,
             Long departmentId,
+            Long employeeId,
             String search,
             boolean activeOnly,
             Pageable pageable) {
@@ -160,6 +164,11 @@ public class ProjectKraServiceImpl implements ProjectKraService {
          */
         if (accessScopeService.isAdmin(currentUser)) {
 
+            specification =
+                    specification.and(
+                            ProjectKraSpecification
+                                    .hasEmployeeAssignment(employeeId));
+
             return projectKraRepository
                     .findAll(specification, pageable)
                     .map(projectKraMapper::toResponse);
@@ -172,6 +181,11 @@ public class ProjectKraServiceImpl implements ProjectKraService {
          * Can view all KRAs.
          */
         if (accessScopeService.isHrAdmin(currentUser)) {
+
+            specification =
+                    specification.and(
+                            ProjectKraSpecification
+                                    .hasEmployeeAssignment(employeeId));
 
             return projectKraRepository
                     .findAll(specification, pageable)
@@ -217,6 +231,11 @@ public class ProjectKraServiceImpl implements ProjectKraService {
                                         .hasDepartmentIds(departmentIds));
             }
 
+            specification =
+                    specification.and(
+                            ProjectKraSpecification
+                                    .hasEmployeeAssignment(employeeId));
+
             return projectKraRepository
                     .findAll(specification, pageable)
                     .map(projectKraMapper::toResponse);
@@ -226,18 +245,13 @@ public class ProjectKraServiceImpl implements ProjectKraService {
         /*
          * EMPLOYEE
          *
-         * Employee can only see KRAs for which
-         * they have an ACTIVE KPA assignment.
+         * The employeeId filter is ignored: an employee must not
+         * look up what a colleague is assigned to.
          */
         if (currentUser.getEmployee() != null) {
 
-            Long employeeId =
-                    currentUser.getEmployee().getId();
-
             specification =
-                    specification.and(
-                            ProjectKraSpecification
-                                    .hasEmployeeAssignment(employeeId));
+                    specification.and(employeeScope(currentUser));
 
             return projectKraRepository
                     .findAll(specification, pageable)
@@ -276,10 +290,21 @@ public class ProjectKraServiceImpl implements ProjectKraService {
         accessScopeService.validateDepartmentAccess(departmentId);
 
         /*
+         * The project department the KRA will belong to after the update.
+         * Same as the current one unless a move was requested.
+         */
+        ProjectDepartmentEntity targetProjectDepartment =
+                resolveTargetProjectDepartment(kra, request);
+
+        boolean moved =
+                !targetProjectDepartment.getId()
+                        .equals(kra.getProjectDepartment().getId());
+
+        /*
          * Parent project department must be active.
          */
         if (!Boolean.TRUE.equals(
-                kra.getProjectDepartment().getActive())) {
+                targetProjectDepartment.getActive())) {
 
             throw new IllegalStateException(
                     "Project department is inactive");
@@ -289,7 +314,7 @@ public class ProjectKraServiceImpl implements ProjectKraService {
          * Parent project must be active.
          */
         if (!Boolean.TRUE.equals(
-                kra.getProjectDepartment()
+                targetProjectDepartment
                         .getProject()
                         .getActive())) {
 
@@ -298,35 +323,31 @@ public class ProjectKraServiceImpl implements ProjectKraService {
         }
 
 
+        boolean renamed =
+                request.kraName() != null
+                        && !request.kraName().isBlank()
+                        && !request.kraName()
+                        .equalsIgnoreCase(kra.getKraName());
+
+        String targetName =
+                renamed ? request.kraName() : kra.getKraName();
+
         /*
-         * Only check duplicate name when the KRA name
-         * is actually being changed.
-         *
-         * We cannot use:
-         *
-         * existsBy...AndIdNot(...)
-         *
-         * because that method does not exist in your
-         * current ProjectKraRepository.
+         * The name must be unique inside the target project department,
+         * so check it when the KRA is renamed or moved.
          */
-        if (request.kraName() != null
-                && !request.kraName().isBlank()
-                && !request.kraName()
-                .equalsIgnoreCase(kra.getKraName())) {
+        if ((renamed || moved)
+                && projectKraRepository
+                .existsByProjectDepartmentIdAndKraNameIgnoreCase(
+                        targetProjectDepartment.getId(),
+                        targetName)) {
 
-            boolean duplicate =
-                    projectKraRepository
-                            .existsByProjectDepartmentIdAndKraNameIgnoreCase(
-                                    kra.getProjectDepartment().getId(),
-                                    request.kraName());
-
-            if (duplicate) {
-                throw new IllegalArgumentException(
-                        "KRA already exists for this project department");
-            }
-
-            kra.setKraName(request.kraName());
+            throw new IllegalArgumentException(
+                    "KRA already exists for this project department");
         }
+
+        kra.setKraName(targetName);
+        kra.setProjectDepartment(targetProjectDepartment);
 
 
         /*
@@ -423,6 +444,72 @@ public class ProjectKraServiceImpl implements ProjectKraService {
 
 
     /**
+     * Resolves the project department requested by an update.
+     *
+     * ADMIN / HR_ADMIN may change project and department. If the
+     * department is not assigned to the project yet, it is assigned.
+     * MANAGER may change only the project, and only to one
+     * assigned to the KRA's current department.
+     */
+    private ProjectDepartmentEntity resolveTargetProjectDepartment(
+            ProjectKraEntity kra,
+            ProjectKraUpdateRequest request) {
+
+        ProjectDepartmentEntity current =
+                kra.getProjectDepartment();
+
+        Long currentProjectId = current.getProject().getId();
+        Long currentDepartmentId = current.getDepartment().getId();
+
+        Long projectId =
+                request.projectId() != null
+                        ? request.projectId()
+                        : currentProjectId;
+
+        Long departmentId =
+                request.departmentId() != null
+                        ? request.departmentId()
+                        : currentDepartmentId;
+
+        if (projectId.equals(currentProjectId)
+                && departmentId.equals(currentDepartmentId)) {
+            return current;
+        }
+
+        UserEntity currentUser =
+                customUserService.getCurrentUser();
+
+        boolean admin =
+                accessScopeService.isAdmin(currentUser)
+                        || accessScopeService.isHrAdmin(currentUser);
+
+        if (!admin && !departmentId.equals(currentDepartmentId)) {
+            throw new AccessDeniedException(
+                    "You do not have permission to change the department of a KRA");
+        }
+
+        /*
+         * Reuses the normal assignment rules: project and department
+         * must exist and be active.
+         */
+        if (admin && !projectDepartmentRepository
+                .existsByProjectIdAndDepartmentId(projectId, departmentId)) {
+
+            projectDepartmentService.assignDepartmentToProject(
+                    new ProjectDepartmentCreateRequest(projectId, departmentId));
+        }
+
+        return projectDepartmentRepository
+                .findByProjectIdAndDepartmentId(projectId, departmentId)
+                .orElseThrow(() ->
+                        new IllegalArgumentException(
+                                "Project " + projectId
+                                        + " is not assigned to department "
+                                        + departmentId));
+    }
+
+
+    /**
      * Validates access to a single KRA.
      */
     private void validateReadAccess(ProjectKraEntity kra) {
@@ -467,20 +554,12 @@ public class ProjectKraServiceImpl implements ProjectKraService {
         /*
          * EMPLOYEE
          *
-         * Use the SAME specification that is used by
-         * the employee list API.
-         *
-         * No additional repository method is required.
+         * Same scope as the employee list API.
          */
         if (currentUser.getEmployee() != null) {
 
-            Long employeeId =
-                    currentUser.getEmployee().getId();
-
             Specification<ProjectKraEntity> employeeAccess =
-                    Specification
-                            .where(ProjectKraSpecification
-                                    .hasEmployeeAssignment(employeeId))
+                    employeeScope(currentUser)
                             .and((root, query, criteriaBuilder) ->
                                     criteriaBuilder.equal(
                                             root.get("id"),
@@ -502,8 +581,32 @@ public class ProjectKraServiceImpl implements ProjectKraService {
 
 
     /**
-     * Gets all departments that the manager
-     * is authorized to access.
+     * KRAs an employee may see: every KRA of their own department(s),
+     * plus any KRA where they have an ACTIVE KPA assignment.
+     */
+    private Specification<ProjectKraEntity> employeeScope(
+            UserEntity currentUser) {
+
+        Specification<ProjectKraEntity> assigned =
+                ProjectKraSpecification
+                        .hasEmployeeAssignment(
+                                currentUser.getEmployee().getId());
+
+        Set<Long> departmentIds =
+                getAuthorizedDepartmentIds(currentUser);
+
+        if (departmentIds.isEmpty()) {
+            return assigned;
+        }
+
+        return ProjectKraSpecification
+                .hasDepartmentIds(departmentIds)
+                .or(assigned);
+    }
+
+
+    /**
+     * Gets all departments the user belongs to.
      */
     private Set<Long> getAuthorizedDepartmentIds(
             UserEntity currentUser) {

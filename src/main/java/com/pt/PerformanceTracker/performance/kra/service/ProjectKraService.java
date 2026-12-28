@@ -14,7 +14,7 @@ public interface ProjectKraService {
 
     ProjectKraResponse getKraById(Long kraId);
 
-    Page<ProjectKraResponse> getProjectKras(Long projectDepartmentId, Long projectId, Long departmentId, String search, boolean activeOnly, Pageable pageable);
+    Page<ProjectKraResponse> getProjectKras(Long projectDepartmentId, Long projectId, Long departmentId, Long employeeId, String search, boolean activeOnly, Pageable pageable);
 
     ProjectKraResponse updateKra(Long kraId, ProjectKraUpdateRequest request);
 

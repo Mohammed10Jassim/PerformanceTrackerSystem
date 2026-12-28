@@ -79,7 +79,7 @@ public final class ProjectKraSpecification {
     }
 
     /*
-     * Used for MANAGER scope.
+     * Used for MANAGER and EMPLOYEE scope.
      */
     public static Specification<ProjectKraEntity> hasDepartmentIds(
             Set<Long> departmentIds) {
@@ -101,11 +101,10 @@ public final class ProjectKraSpecification {
     }
 
     /*
-     * Used for EMPLOYEE scope.
+     * Used for EMPLOYEE scope and for the employeeId filter.
      *
-     * A KRA is visible to an employee when there is
-     * at least one ACTIVE KPA assignment for that employee
-     * under the KRA.
+     * Matches KRAs with at least one ACTIVE KPA assignment
+     * for that employee.
      */
     public static Specification<ProjectKraEntity> hasEmployeeAssignment(
             Long employeeId) {

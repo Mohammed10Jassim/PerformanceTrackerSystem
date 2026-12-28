@@ -12,6 +12,24 @@ public record ProjectKpaEmployeeResponse(
 
         BigDecimal completionPercentage,
 
-        Boolean active
+        Boolean active,
+
+        Long employeeCode,
+
+        String employeeName,
+
+        String projectKpaName,
+
+        Long projectKraId,
+
+        String projectKraName,
+
+        Long projectId,
+
+        String projectName,
+
+        Long departmentId,
+
+        String departmentName
 ) {
 }
