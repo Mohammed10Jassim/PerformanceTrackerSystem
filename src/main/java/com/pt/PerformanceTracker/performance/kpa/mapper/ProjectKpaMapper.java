@@ -18,6 +18,10 @@ public interface ProjectKpaMapper
 
     @Mapping(target = "projectKraId", source = "projectKra.id")
     @Mapping(target = "projectKraName", source = "projectKra.kraName")
+    @Mapping(target = "projectId", source = "projectKra.projectDepartment.project.id")
+    @Mapping(target = "projectName", source = "projectKra.projectDepartment.project.projectName")
+    @Mapping(target = "departmentId", source = "projectKra.projectDepartment.department.id")
+    @Mapping(target = "departmentName", source = "projectKra.projectDepartment.department.departmentName")
     ProjectKpaResponse toResponse(ProjectKpaEntity entity);
 
 

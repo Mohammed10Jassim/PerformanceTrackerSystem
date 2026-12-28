@@ -143,13 +143,13 @@ that project; else false → throws `SecurityException` (becomes HTTP 500).
 - `ADMIN`/`HR_ADMIN` → unfiltered
 - `MANAGER` → if `departmentId` provided → `validateDepartmentAccess(departmentId)`; else filter by
   authorised department IDs; empty set → `Page.empty(pageable)`
-- `EMPLOYEE` → filter by `hasEmployeeAssignment(employeeId)`
+- `EMPLOYEE` → KRAs of their own department(s), plus KRAs where they have an active KPA assignment
+- optional `employeeId` filter (also on `getProjectKpas`) → only for admins and managers; ignored for `EMPLOYEE`
 
 **Read access (`validateReadAccess`)**:
 - `ADMIN`/`HR_ADMIN` → allowed
 - `MANAGER` → `validateDepartmentAccess` on the KRA's department
-- `EMPLOYEE` → allowed only if there exists an **active** assignment to some KPA under that KRA for
-  that employee
+- `EMPLOYEE` → same scope as the list: own department(s) or an **active** assignment under that KRA
 - else → `SecurityException`
 
 **`ProjectKpaServiceImpl.getProjectKpas`** mirrors KRA. Employee scope uses `hasEmployeeAssignment`.

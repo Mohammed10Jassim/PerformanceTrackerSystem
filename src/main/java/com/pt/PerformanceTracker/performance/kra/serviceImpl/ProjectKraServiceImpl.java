@@ -134,6 +134,7 @@ public class ProjectKraServiceImpl implements ProjectKraService {
             Long projectDepartmentId,
             Long projectId,
             Long departmentId,
+            Long employeeId,
             String search,
             boolean activeOnly,
             Pageable pageable) {
@@ -163,6 +164,11 @@ public class ProjectKraServiceImpl implements ProjectKraService {
          */
         if (accessScopeService.isAdmin(currentUser)) {
 
+            specification =
+                    specification.and(
+                            ProjectKraSpecification
+                                    .hasEmployeeAssignment(employeeId));
+
             return projectKraRepository
                     .findAll(specification, pageable)
                     .map(projectKraMapper::toResponse);
@@ -175,6 +181,11 @@ public class ProjectKraServiceImpl implements ProjectKraService {
          * Can view all KRAs.
          */
         if (accessScopeService.isHrAdmin(currentUser)) {
+
+            specification =
+                    specification.and(
+                            ProjectKraSpecification
+                                    .hasEmployeeAssignment(employeeId));
 
             return projectKraRepository
                     .findAll(specification, pageable)
@@ -220,6 +231,11 @@ public class ProjectKraServiceImpl implements ProjectKraService {
                                         .hasDepartmentIds(departmentIds));
             }
 
+            specification =
+                    specification.and(
+                            ProjectKraSpecification
+                                    .hasEmployeeAssignment(employeeId));
+
             return projectKraRepository
                     .findAll(specification, pageable)
                     .map(projectKraMapper::toResponse);
@@ -229,18 +245,13 @@ public class ProjectKraServiceImpl implements ProjectKraService {
         /*
          * EMPLOYEE
          *
-         * Employee can only see KRAs for which
-         * they have an ACTIVE KPA assignment.
+         * The employeeId filter is ignored: an employee must not
+         * look up what a colleague is assigned to.
          */
         if (currentUser.getEmployee() != null) {
 
-            Long employeeId =
-                    currentUser.getEmployee().getId();
-
             specification =
-                    specification.and(
-                            ProjectKraSpecification
-                                    .hasEmployeeAssignment(employeeId));
+                    specification.and(employeeScope(currentUser));
 
             return projectKraRepository
                     .findAll(specification, pageable)
@@ -543,20 +554,12 @@ public class ProjectKraServiceImpl implements ProjectKraService {
         /*
          * EMPLOYEE
          *
-         * Use the SAME specification that is used by
-         * the employee list API.
-         *
-         * No additional repository method is required.
+         * Same scope as the employee list API.
          */
         if (currentUser.getEmployee() != null) {
 
-            Long employeeId =
-                    currentUser.getEmployee().getId();
-
             Specification<ProjectKraEntity> employeeAccess =
-                    Specification
-                            .where(ProjectKraSpecification
-                                    .hasEmployeeAssignment(employeeId))
+                    employeeScope(currentUser)
                             .and((root, query, criteriaBuilder) ->
                                     criteriaBuilder.equal(
                                             root.get("id"),
@@ -578,8 +581,32 @@ public class ProjectKraServiceImpl implements ProjectKraService {
 
 
     /**
-     * Gets all departments that the manager
-     * is authorized to access.
+     * KRAs an employee may see: every KRA of their own department(s),
+     * plus any KRA where they have an ACTIVE KPA assignment.
+     */
+    private Specification<ProjectKraEntity> employeeScope(
+            UserEntity currentUser) {
+
+        Specification<ProjectKraEntity> assigned =
+                ProjectKraSpecification
+                        .hasEmployeeAssignment(
+                                currentUser.getEmployee().getId());
+
+        Set<Long> departmentIds =
+                getAuthorizedDepartmentIds(currentUser);
+
+        if (departmentIds.isEmpty()) {
+            return assigned;
+        }
+
+        return ProjectKraSpecification
+                .hasDepartmentIds(departmentIds)
+                .or(assigned);
+    }
+
+
+    /**
+     * Gets all departments the user belongs to.
      */
     private Set<Long> getAuthorizedDepartmentIds(
             UserEntity currentUser) {

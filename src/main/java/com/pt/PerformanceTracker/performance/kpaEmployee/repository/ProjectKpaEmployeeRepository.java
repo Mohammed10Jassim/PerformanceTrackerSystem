@@ -1,6 +1,10 @@
 package com.pt.PerformanceTracker.performance.kpaEmployee.repository;
 
 import com.pt.PerformanceTracker.performance.kpaEmployee.entity.ProjectKpaEmployeeEntity;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
@@ -30,4 +34,9 @@ public interface ProjectKpaEmployeeRepository extends JpaRepository<ProjectKpaEm
           AND a.active = true
         """)
     boolean existsActiveAssignmentForKra(@Param("kraId") Long kraId, @Param("employeeId") Long employeeId);
+
+    /* Loads the names shown in the list response in the same query. */
+    @Override
+    @EntityGraph(attributePaths = {"employee", "projectKpa.projectKra.projectDepartment.project", "projectKpa.projectKra.projectDepartment.department"})
+    Page<ProjectKpaEmployeeEntity> findAll(Specification<ProjectKpaEmployeeEntity> specification, Pageable pageable);
 }

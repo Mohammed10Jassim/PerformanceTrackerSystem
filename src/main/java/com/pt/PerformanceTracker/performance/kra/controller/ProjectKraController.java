@@ -38,9 +38,9 @@ public class ProjectKraController {
 
     @PreAuthorize("hasAnyRole('ADMIN', 'HR_ADMIN', 'MANAGER', 'EMPLOYEE')")
     @GetMapping
-    public ResponseEntity<Page<ProjectKraResponse>> getProjectKras(@RequestParam(required = false) Long projectDepartmentId, @RequestParam(required = false) Long projectId, @RequestParam(required = false) Long departmentId, @RequestParam(required = false) String search, @RequestParam(defaultValue = "false") boolean activeOnly, Pageable pageable)
+    public ResponseEntity<Page<ProjectKraResponse>> getProjectKras(@RequestParam(required = false) Long projectDepartmentId, @RequestParam(required = false) Long projectId, @RequestParam(required = false) Long departmentId, @RequestParam(required = false) Long employeeId, @RequestParam(required = false) String search, @RequestParam(defaultValue = "false") boolean activeOnly, Pageable pageable)
     {
-        return ResponseEntity.ok(projectKraService.getProjectKras(projectDepartmentId, projectId, departmentId, search, activeOnly, pageable));
+        return ResponseEntity.ok(projectKraService.getProjectKras(projectDepartmentId, projectId, departmentId, employeeId, search, activeOnly, pageable));
     }
 
     @PreAuthorize("hasAnyRole('ADMIN', 'HR_ADMIN', 'MANAGER')")
