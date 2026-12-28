@@ -1,9 +1,11 @@
 package com.pt.PerformanceTracker.performance.kra;
 
 import com.pt.PerformanceTracker.organization.department.entity.DepartmentEntity;
+import com.pt.PerformanceTracker.organization.projects.dto.ProjectDepartmentCreateRequest;
 import com.pt.PerformanceTracker.organization.projects.entity.ProjectDepartmentEntity;
 import com.pt.PerformanceTracker.organization.projects.entity.ProjectEntity;
 import com.pt.PerformanceTracker.organization.projects.repository.ProjectDepartmentRepository;
+import com.pt.PerformanceTracker.organization.projects.service.ProjectDepartmentService;
 import com.pt.PerformanceTracker.organization.user.entity.UserEntity;
 import com.pt.PerformanceTracker.performance.kra.controller.ProjectKraController;
 import com.pt.PerformanceTracker.performance.kra.dto.ProjectKraResponse;
@@ -51,6 +53,7 @@ class ProjectKraUpdateAccessTest
 
     private final ProjectKraRepository kraRepository = mock(ProjectKraRepository.class);
     private final ProjectDepartmentRepository projectDepartmentRepository = mock(ProjectDepartmentRepository.class);
+    private final ProjectDepartmentService projectDepartmentService = mock(ProjectDepartmentService.class);
     private final CustomUserService customUserService = mock(CustomUserService.class);
 
     private AnnotationConfigApplicationContext context;
@@ -60,7 +63,7 @@ class ProjectKraUpdateAccessTest
     @BeforeEach
     void setUp()
     {
-        var service = new ProjectKraServiceImpl(kraRepository, projectDepartmentRepository,
+        var service = new ProjectKraServiceImpl(kraRepository, projectDepartmentRepository, projectDepartmentService,
                 Mappers.getMapper(ProjectKraMapper.class), new AccessScopeServiceImpl(customUserService), customUserService);
         context = new AnnotationConfigApplicationContext();
         context.register(MethodSecurityConfig.class);
@@ -133,6 +136,7 @@ class ProjectKraUpdateAccessTest
 
         assertThrows(IllegalArgumentException.class, () -> update(null, null, PROJECT_B, null));
         assertUnchanged();
+        verifyNoInteractions(projectDepartmentService);
     }
 
     @Test
@@ -168,6 +172,23 @@ class ProjectKraUpdateAccessTest
         assertEquals(OTHER_DEPARTMENT, response.departmentId());
         assertEquals("New", response.kraName());
         assertEquals("new", response.description());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"ADMIN", "HR_ADMIN"})
+    void adminMoveAssignsDepartmentToProjectWhenMissing(String role)
+    {
+        loginAs(role);
+        when(projectDepartmentService.assignDepartmentToProject(any())).thenAnswer(invocation -> {
+            mapping(2000L, PROJECT_A, OTHER_DEPARTMENT);
+            return null;
+        });
+
+        ProjectKraResponse response = update(null, null, null, OTHER_DEPARTMENT);
+
+        assertEquals(PROJECT_A, response.projectId());
+        assertEquals(OTHER_DEPARTMENT, response.departmentId());
+        verify(projectDepartmentService).assignDepartmentToProject(new ProjectDepartmentCreateRequest(PROJECT_A, OTHER_DEPARTMENT));
     }
 
     @Test
@@ -217,6 +238,7 @@ class ProjectKraUpdateAccessTest
         ProjectDepartmentEntity mapping = ProjectDepartmentEntity.builder().project(project).department(department).build();
         mapping.setId(id);
         when(projectDepartmentRepository.findByProjectIdAndDepartmentId(projectId, departmentId)).thenReturn(Optional.of(mapping));
+        when(projectDepartmentRepository.existsByProjectIdAndDepartmentId(projectId, departmentId)).thenReturn(true);
         return mapping;
     }
 }

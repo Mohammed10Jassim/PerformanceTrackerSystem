@@ -1,8 +1,10 @@
 package com.pt.PerformanceTracker.performance.kra.serviceImpl;
 
 
+import com.pt.PerformanceTracker.organization.projects.dto.ProjectDepartmentCreateRequest;
 import com.pt.PerformanceTracker.organization.projects.entity.ProjectDepartmentEntity;
 import com.pt.PerformanceTracker.organization.projects.repository.ProjectDepartmentRepository;
+import com.pt.PerformanceTracker.organization.projects.service.ProjectDepartmentService;
 import com.pt.PerformanceTracker.organization.user.entity.UserEntity;
 import com.pt.PerformanceTracker.performance.kra.dto.ProjectKraCreateRequest;
 import com.pt.PerformanceTracker.performance.kra.dto.ProjectKraResponse;
@@ -33,6 +35,7 @@ public class ProjectKraServiceImpl implements ProjectKraService {
 
     private final ProjectKraRepository projectKraRepository;
     private final ProjectDepartmentRepository projectDepartmentRepository;
+    private final ProjectDepartmentService projectDepartmentService;
     private final ProjectKraMapper projectKraMapper;
     private final AccessScopeService accessScopeService;
     private final CustomUserService customUserService;
@@ -432,7 +435,8 @@ public class ProjectKraServiceImpl implements ProjectKraService {
     /**
      * Resolves the project department requested by an update.
      *
-     * ADMIN / HR_ADMIN may change project and department.
+     * ADMIN / HR_ADMIN may change project and department. If the
+     * department is not assigned to the project yet, it is assigned.
      * MANAGER may change only the project, and only to one
      * assigned to the KRA's current department.
      */
@@ -456,22 +460,32 @@ public class ProjectKraServiceImpl implements ProjectKraService {
                         ? request.departmentId()
                         : currentDepartmentId;
 
-        if (!departmentId.equals(currentDepartmentId)) {
-
-            UserEntity currentUser =
-                    customUserService.getCurrentUser();
-
-            if (!accessScopeService.isAdmin(currentUser)
-                    && !accessScopeService.isHrAdmin(currentUser)) {
-
-                throw new AccessDeniedException(
-                        "You do not have permission to change the department of a KRA");
-            }
-        }
-
         if (projectId.equals(currentProjectId)
                 && departmentId.equals(currentDepartmentId)) {
             return current;
+        }
+
+        UserEntity currentUser =
+                customUserService.getCurrentUser();
+
+        boolean admin =
+                accessScopeService.isAdmin(currentUser)
+                        || accessScopeService.isHrAdmin(currentUser);
+
+        if (!admin && !departmentId.equals(currentDepartmentId)) {
+            throw new AccessDeniedException(
+                    "You do not have permission to change the department of a KRA");
+        }
+
+        /*
+         * Reuses the normal assignment rules: project and department
+         * must exist and be active.
+         */
+        if (admin && !projectDepartmentRepository
+                .existsByProjectIdAndDepartmentId(projectId, departmentId)) {
+
+            projectDepartmentService.assignDepartmentToProject(
+                    new ProjectDepartmentCreateRequest(projectId, departmentId));
         }
 
         return projectDepartmentRepository

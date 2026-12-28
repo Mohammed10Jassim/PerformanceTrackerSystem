@@ -4,8 +4,9 @@ import jakarta.validation.constraints.Size;
 
 /**
  * PATCH-style request: a null field is left unchanged.
- * projectId / departmentId move the KRA to that project-department mapping,
- * which must already exist. Only ADMIN / HR_ADMIN may change the department.
+ * projectId / departmentId move the KRA to that project and department.
+ * Only ADMIN / HR_ADMIN may change the department; for them a department not
+ * yet assigned to the project is assigned automatically.
  */
 public record ProjectKraUpdateRequest(
 
