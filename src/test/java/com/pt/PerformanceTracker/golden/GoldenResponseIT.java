@@ -28,6 +28,7 @@ import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -49,7 +50,9 @@ import java.util.TreeMap;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.zip.GZIPInputStream;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -183,6 +186,21 @@ class GoldenResponseIT
         departmentRepository.count();
         assertEquals(1, SQL.get(), "SQL statements counted");
         assertEquals(401, get("/departments", null).statusCode());
+    }
+
+    /** Compression may only change the transfer, never the JSON itself. */
+    @Test
+    void compressedJsonIsIdentical() throws Exception
+    {
+        String token = logIn().get("ADMIN");
+        String path = "/project-kras?size=1000&sort=id";
+        byte[] plain = get(path, token).body();
+        HttpResponse<byte[]> compressed = http.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
+                .header("Authorization", "Bearer " + token)
+                .header("Accept-Encoding", "gzip").GET().build(), HttpResponse.BodyHandlers.ofByteArray());
+
+        assertEquals("gzip", compressed.headers().firstValue("Content-Encoding").orElse("none"));
+        assertArrayEquals(plain, new GZIPInputStream(new ByteArrayInputStream(compressed.body())).readAllBytes());
     }
 
     @Test
