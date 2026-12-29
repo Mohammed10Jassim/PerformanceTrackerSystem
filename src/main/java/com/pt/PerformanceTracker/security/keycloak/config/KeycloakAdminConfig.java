@@ -5,10 +5,14 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.keycloak.OAuth2Constants;
 import org.keycloak.admin.client.Keycloak;
+import org.keycloak.admin.client.JacksonProvider;
 import org.keycloak.admin.client.KeycloakBuilder;
+import org.keycloak.admin.client.spi.ResteasyClientClassicProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+
+import java.util.concurrent.TimeUnit;
 
 @Slf4j
 @Configuration
@@ -41,6 +45,11 @@ public class KeycloakAdminConfig
                 .clientId(properties.getClientId())
                 .clientSecret(properties.getClientSecret())
                 .grantType(OAuth2Constants.CLIENT_CREDENTIALS)
+                .resteasyClient(ResteasyClientClassicProvider.createClientBuilder()
+                        .connectTimeout(properties.getConnectTimeout().toMillis(), TimeUnit.MILLISECONDS)
+                        .readTimeout(properties.getReadTimeout().toMillis(), TimeUnit.MILLISECONDS)
+                        .register(JacksonProvider.class, 100)
+                        .build())
                 .build();
     }
 }
