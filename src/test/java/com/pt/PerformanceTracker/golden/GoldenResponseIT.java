@@ -37,6 +37,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -297,7 +298,7 @@ class GoldenResponseIT
         return cases;
     }
 
-    /** First and last id each role can list, so allowed and forbidden rows are both covered. */
+    /** Lowest and highest id each role can list, so allowed and forbidden rows are both covered. */
     private ObjectNode sampleIds(Map<String, String> tokens) throws Exception
     {
         ObjectNode result = json.createObjectNode();
@@ -317,8 +318,11 @@ class GoldenResponseIT
                 rows = rows.has("content") ? rows.get("content") : rows;
                 if (!rows.isEmpty())
                 {
-                    ids.add(rows.get(0).get("id").asLong());
-                    ids.add(rows.get(rows.size() - 1).get("id").asLong());
+                    // Lowest and highest id, because the row order of unsorted lists can change.
+                    List<Long> listed = new ArrayList<>();
+                    rows.forEach(row -> listed.add(row.get("id").asLong()));
+                    ids.add(Collections.min(listed));
+                    ids.add(Collections.max(listed));
                 }
             }
             ArrayNode array = result.putArray(resource);
