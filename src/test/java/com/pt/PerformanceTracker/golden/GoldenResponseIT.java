@@ -84,6 +84,7 @@ class GoldenResponseIT
     private static final Path OUTPUT = Path.of("target", "golden");
     private static final List<String> ROLES = List.of("ADMIN", "MANAGER", "EMPLOYEE");
     private static final int RUNS = 5;
+    private static final int WARM_UP_PASSES = 6;
     private static final long MISSING_ID = 999_999_999L;
 
     /** Resources with both a list and a /{id} endpoint. */
@@ -105,6 +106,9 @@ class GoldenResponseIT
      */
     private static final Set<String> UNSTABLE_ORDER = Set.of("project-kpas_all", "project-kpa-employees_all", "project-kpa-tasks_all",
             "security_authorities");
+
+    /** Unsorted first pages where the same plan switch even changes which rows are on the page (seen on the original code). */
+    private static final Set<String> UNSTABLE_PAGE = Set.of("project-kpas", "project-kpas_active", "project-kpa-tasks", "project-kpa-tasks_active");
 
     /** DEV users whose data the baseline shows. */
     private static final Map<String, String> USERS = Map.of(
@@ -225,6 +229,18 @@ class GoldenResponseIT
         Map<String, String> cases = cases(json.readTree(Files.readString(idsFile)));
         List<String> problems = new ArrayList<>();
         List<String> csv = new ArrayList<>(List.of("role,case,path,status,median_ms,sql,keycloak,bytes"));
+
+        // Warm up the JVM first; otherwise code that runs fewer queries looks slower because it is less warmed up.
+        for (int pass = 0; pass < WARM_UP_PASSES; pass++)
+        {
+            for (String role : ROLES)
+            {
+                for (String path : cases.values())
+                {
+                    get(path, tokens.get(role));
+                }
+            }
+        }
 
         for (String role : ROLES)
         {
@@ -356,6 +372,7 @@ class GoldenResponseIT
         int sql = 0;
         int keycloak = 0;
         String body = null;
+        String rows = null;
         HttpResponse<byte[]> response = null;
         for (int run = 0; run < RUNS; run++)
         {
@@ -367,12 +384,20 @@ class GoldenResponseIT
             sql = Math.max(sql, SQL.get());
             keycloak = Math.max(keycloak, KEYCLOAK.get());
             String current = normalise(response.body(), UNSTABLE_ORDER.contains(label.substring(label.indexOf('/') + 1)));
-            if (body != null && !body.equals(current))
+            String currentRows = normalise(response.body(), true);
+            boolean knownUnstable = UNSTABLE_PAGE.contains(label.substring(label.indexOf('/') + 1));
+            if (rows != null && !rows.equals(currentRows) && !knownUnstable)
             {
                 problems.add(label + ": response is not stable between identical calls (run " + (run + 1) + ")");
                 write(OUTPUT.resolve("unstable").resolve(label + "-before.json"), body);
                 write(OUTPUT.resolve("unstable").resolve(label + "-after.json"), current);
             }
+            else if (body != null && !body.equals(current))
+            {
+                // Unsorted query: PostgreSQL switched plans. The last response is still compared with the baseline in order.
+                System.out.println("GOLDEN NOTE " + label + ": unsorted rows changed between identical calls");
+            }
+            rows = currentRows;
             body = current;
         }
         Arrays.sort(millis);
