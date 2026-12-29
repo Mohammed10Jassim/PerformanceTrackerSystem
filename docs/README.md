@@ -15,6 +15,7 @@ backend service.
 | 08 | [Keycloak User Provisioning](./08-keycloak-provisioning.md) | Client setup, one-time import, Keycloak → PMS sync, role assignment |
 | 09 | [Development Guide](./09-development-guide.md) | Conventions, how to add a module, build/run/test, troubleshooting |
 | 10 | [Known Issues](./10-known-issues.md) | Defects and inconsistencies found during documentation |
+| 11 | [Performance tuning](./performance-tuning.md) | Query fixes, before/after numbers, how to check for API changes, rollback |
 
 ---
 
