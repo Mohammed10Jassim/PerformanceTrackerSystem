@@ -277,6 +277,14 @@ public class KeycloakUserServiceImpl implements KeycloakUserService {
         String targetRealm = properties.getTargetRealm();
         String clientId = PERFORMANCE_TRACKER_CLIENT;
 
+        // The internal ID does not change, so look it up only once.
+        String knownInternalId = cachedClientInternalId;
+        if (knownInternalId != null) {
+            return keycloak.realm(targetRealm)
+                    .clients()
+                    .get(knownInternalId);
+        }
+
         List<ClientRepresentation> clients = keycloak
                 .realm(targetRealm)
                 .clients()
@@ -297,6 +305,8 @@ public class KeycloakUserServiceImpl implements KeycloakUserService {
                             + clientId + "' in realm '" + targetRealm + "'"
             );
         }
+
+        cachedClientInternalId = internalId;
 
         return keycloak.realm(targetRealm)
                 .clients()
