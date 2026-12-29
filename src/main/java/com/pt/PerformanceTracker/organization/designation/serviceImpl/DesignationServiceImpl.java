@@ -25,7 +25,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -153,7 +155,32 @@ public class DesignationServiceImpl implements DesignationService {
                     designationRepository.findAll(pageable);
         }
 
-        return designations.map(this::buildDesignationResponse);
+        if (designations.isEmpty()) {
+            return designations.map(this::buildDesignationResponse);
+        }
+
+        // One query for the mappings of the whole page instead of one per designation.
+        Map<Long, List<DepartmentDesignationEntity>> mappingsByDesignationId =
+                departmentDesignationRepository
+                        .findAllByDesignationIdIn(
+                                designations.stream()
+                                        .map(DesignationEntity::getId)
+                                        .toList()
+                        )
+                        .stream()
+                        .collect(Collectors.groupingBy(
+                                mapping -> mapping.getDesignation().getId()
+                        ));
+
+        return designations.map(designation ->
+                buildDesignationResponse(
+                        designation,
+                        mappingsByDesignationId.getOrDefault(
+                                designation.getId(),
+                                List.of()
+                        )
+                )
+        );
     }
 
 
@@ -225,12 +252,20 @@ public class DesignationServiceImpl implements DesignationService {
             DesignationEntity designation
     ) {
 
+        return buildDesignationResponse(
+                designation,
+                departmentDesignationRepository
+                        .findAllByDesignationId(designation.getId())
+        );
+    }
+
+    private DesignationResponseDto buildDesignationResponse(
+            DesignationEntity designation,
+            List<DepartmentDesignationEntity> mappings
+    ) {
+
         DesignationResponseDto response =
                 designationMapper.toResponse(designation);
-
-        List<DepartmentDesignationEntity> mappings =
-                departmentDesignationRepository
-                        .findAllByDesignationId(designation.getId());
 
         response.setDepartmentIds(
                 mappings.stream()

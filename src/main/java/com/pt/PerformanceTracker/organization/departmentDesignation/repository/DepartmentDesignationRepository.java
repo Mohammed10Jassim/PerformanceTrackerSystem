@@ -4,6 +4,7 @@ import com.pt.PerformanceTracker.organization.departmentDesignation.entity.Depar
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -12,4 +13,6 @@ public interface DepartmentDesignationRepository extends JpaRepository<Departmen
     boolean existsByDepartmentIdAndDesignationId(Long departmentId, Long designationId);
     Optional<DepartmentDesignationEntity> findByDepartmentIdAndDesignationId(Long departmentId, Long designationId);
     List<DepartmentDesignationEntity> findAllByDesignationId(Long designationId);
+
+    List<DepartmentDesignationEntity> findAllByDesignationIdIn(Collection<Long> designationIds);
 }
