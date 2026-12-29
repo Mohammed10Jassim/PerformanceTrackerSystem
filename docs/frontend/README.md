@@ -226,13 +226,13 @@ Use these for detail pages and deep links instead of searching a loaded list: `G
 
 ## 5. Check every role
 
-| Screen | Employee | Manager | Admins |
-|---|---|---|---|
-| KRAs | All in their department, plus any they're assigned to | Their department | All |
-| KPAs | Only their own | Their department | All |
-| Assignments and progress | Only their own | Their department | All |
-| Tasks | Only their own | Their department | All |
-| Create, edit, assign | Can create own tasks and change their status | Their department | All |
+| Screen | Employee | Manager           | Admins |
+|---|---|-------------------|---|
+| KRAs | All in their department, plus any they're assigned to | Their department  | All |
+| KPAs | Only their own | Their department  | All |
+| Assignments and progress | Only their own | Their department  | All |
+| Tasks | Only their own | Their department  | All |
+| Create, edit, assign | Can create own tasks and change their status | Their department  | All |
 
 The backend applies these rules. Don't filter by role in the UI; show what the API returns.
 
