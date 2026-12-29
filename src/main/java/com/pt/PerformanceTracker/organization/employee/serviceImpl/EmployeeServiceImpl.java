@@ -225,7 +225,12 @@ public class EmployeeServiceImpl implements EmployeeService
             throw new ResourceAlreadyActiveException(ErrorCode.EMPLOYEE_ALREADY_ACTIVE, "Employee");
         }
         employee.setActive(true);
-        return employeeMapper.toResponse(employeeRepository.save(employee));
+        EmployeeEntity savedEmployee = employeeRepository.save(employee);
+
+        // Deactivation blocked the login, so reactivation restores it.
+        updateLoginEnabled(employeeId, true);
+
+        return employeeMapper.toResponse(savedEmployee);
     }
 
 
@@ -243,21 +248,27 @@ public class EmployeeServiceImpl implements EmployeeService
 
         EmployeeEntity savedEmployee = employeeRepository.save(employee);
 
-        /*
-         * A deactivated employee must also lose their login. Flush the PMS change
-         * first; if Keycloak then fails, the transaction rolls back so both stay in sync.
-         */
-        userRepository.findByEmployeeId(employeeId).ifPresent(user ->
-        {
-            user.setEnabled(false);
-            userRepository.saveAndFlush(user);
-            keycloakUserService.updateUserEnabled(user.getKeycloakId(), false);
-        });
+        // A deactivated employee must also lose their login.
+        updateLoginEnabled(employeeId, false);
 
         return employeeMapper.toResponse(savedEmployee);
     }
 
 
+
+    /*
+     * Enables or disables the login of the employee, if they have one. Flush the PMS change
+     * first; if Keycloak then fails, the transaction rolls back so both stay in sync.
+     */
+    private void updateLoginEnabled(Long employeeId, boolean enabled)
+    {
+        userRepository.findByEmployeeId(employeeId).ifPresent(user ->
+        {
+            user.setEnabled(enabled);
+            userRepository.saveAndFlush(user);
+            keycloakUserService.updateUserEnabled(user.getKeycloakId(), enabled);
+        });
+    }
 
     private EmployeeEntity getEmployeeEntity(Long id)
     {
