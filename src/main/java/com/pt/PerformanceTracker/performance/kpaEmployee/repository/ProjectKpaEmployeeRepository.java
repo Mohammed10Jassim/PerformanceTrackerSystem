@@ -39,4 +39,9 @@ public interface ProjectKpaEmployeeRepository extends JpaRepository<ProjectKpaEm
     @Override
     @EntityGraph(attributePaths = {"employee", "projectKpa.projectKra.projectDepartment.project", "projectKpa.projectKra.projectDepartment.department"})
     Page<ProjectKpaEmployeeEntity> findAll(Specification<ProjectKpaEmployeeEntity> specification, Pageable pageable);
+
+    /* Loads everything the access check and the response need in one query. */
+    @Override
+    @EntityGraph(attributePaths = {"employee", "projectKpa.projectKra.projectDepartment.project", "projectKpa.projectKra.projectDepartment.department"})
+    Optional<ProjectKpaEmployeeEntity> findById(Long id);
 }
