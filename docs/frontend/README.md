@@ -1,5 +1,7 @@
 # Frontend integration guide
 
+**Start with [FRONTEND_CLAUDE_TASK.md](./FRONTEND_CLAUDE_TASK.md):** the complete, current work order with every API, field and rule. This guide was written for an older frontend build.
+
 What to fix and integrate in the Performance Tracker UI, based on the backend APIs and the bundle live on 2026-12-28 (`main.190987dc.js`).
 
 **Order of work**
