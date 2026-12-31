@@ -39,4 +39,7 @@ public interface ProjectKpaEmployeeRepository extends JpaRepository<ProjectKpaEm
     @Override
     @EntityGraph(attributePaths = {"employee", "projectKpa.projectKra.projectDepartment.project", "projectKpa.projectKra.projectDepartment.department"})
     Page<ProjectKpaEmployeeEntity> findAll(Specification<ProjectKpaEmployeeEntity> specification, Pageable pageable);
+
+    @Query("select count(t) from ProjectKpaTaskEntity t where t.kpaEmployeeAssignment.id = :id")
+    long countTasks(@Param("id") Long id);
 }

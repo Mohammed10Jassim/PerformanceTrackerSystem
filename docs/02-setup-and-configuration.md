@@ -343,7 +343,8 @@ curl http://localhost:8080/actuator/health
 | Actuator | `http://localhost:8080/actuator` |
 | Keycloak console | `http://localhost:8081` |
 
-Swagger UI and the OpenAPI JSON require an `ADMIN` or `HR_ADMIN` token.
+In the `dev` profile Swagger opens without a login (`app.swagger.public=true`); click **Authorize** and paste an access
+token to call the APIs. Everywhere else it requires an `ADMIN` or `HR_ADMIN` token.
 
 ## 7. Local environment verification checklist
 

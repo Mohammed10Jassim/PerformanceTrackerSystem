@@ -1,5 +1,8 @@
 package com.pt.PerformanceTracker.organization.user.controller;
 
+import io.swagger.v3.oas.annotations.Operation;
+import com.pt.PerformanceTracker.organization.user.dto.responseDto.UserRoleResponseDto;
+import com.pt.PerformanceTracker.organization.user.dto.requestDto.PatchUserRequestDto;
 import com.pt.PerformanceTracker.organization.user.dto.requestDto.UpdateUserRequestDto;
 import com.pt.PerformanceTracker.organization.user.dto.responseDto.UserResponseDto;
 import com.pt.PerformanceTracker.organization.user.service.UserService;
@@ -61,5 +64,29 @@ public class UserController
     public ResponseEntity<UserResponseDto> deactivateUser(@PathVariable Long userId)
     {
         return ResponseEntity.ok(userService.deactivateUser(userId));
+    }
+
+    @Operation(summary = "Roles that can be assigned to a user, with their ids")
+    @GetMapping("/roles")
+    public ResponseEntity<List<UserRoleResponseDto>> getAssignableRoles()
+    {
+        return ResponseEntity.ok(userService.getAssignableRoles());
+    }
+
+
+    @Operation(summary = "Update only the sent fields")
+    @PatchMapping("/update/{userId}")
+    public ResponseEntity<UserResponseDto> patchUser(@PathVariable Long userId, @Valid @RequestBody PatchUserRequestDto request)
+    {
+        return ResponseEntity.ok(userService.patchUser(userId, request));
+    }
+
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_ADMIN')")
+    @Operation(summary = "Permanently delete a user account", description = "Removes the PMS account and disables the Keycloak login. The Keycloak account and the employee are kept. You cannot delete your own account.")
+    @DeleteMapping("/delete/{id}")
+    public ResponseEntity<Void> delete(@PathVariable Long id)
+    {
+        userService.deleteUser(id);
+        return ResponseEntity.noContent().build();
     }
 }

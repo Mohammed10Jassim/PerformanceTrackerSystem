@@ -1,5 +1,8 @@
 package com.pt.PerformanceTracker.performance.kpaEmployee.serviceImpl;
 
+import java.util.Map;
+import com.pt.PerformanceTracker.common.util.DeletionGuard;
+import com.pt.PerformanceTracker.performance.kpaEmployee.dto.ProjectKpaEmployeeUpdateRequest;
 import com.pt.PerformanceTracker.organization.employee.entity.EmployeeEntity;
 import com.pt.PerformanceTracker.organization.employee.repository.EmployeeRepository;
 import com.pt.PerformanceTracker.organization.user.entity.UserEntity;
@@ -48,51 +51,9 @@ public class ProjectKpaEmployeeServiceImpl
     public ProjectKpaEmployeeResponse assignEmployee(
             ProjectKpaEmployeeCreateRequest request) {
 
-        ProjectKpaEntity projectKpa =
-                projectKpaRepository.findById(request.projectKpaId())
-                        .orElseThrow(() ->
-                                new IllegalArgumentException(
-                                        "Project KPA not found with id: "
-                                                + request.projectKpaId()));
+        ProjectKpaEntity projectKpa = getAssignableKpa(request.projectKpaId());
 
-        Long departmentId =
-                projectKpa.getProjectKra()
-                        .getProjectDepartment()
-                        .getDepartment()
-                        .getId();
-
-        accessScopeService.validateDepartmentAccess(departmentId);
-
-        if (!Boolean.TRUE.equals(projectKpa.getActive())) {
-            throw new IllegalArgumentException(
-                    "Cannot assign employee to an inactive Project KPA");
-        }
-
-        EmployeeEntity employee =
-                employeeRepository.findById(request.employeeId())
-                        .orElseThrow(() ->
-                                new IllegalArgumentException(
-                                        "Employee not found with id: "
-                                                + request.employeeId()));
-
-        if (!Boolean.TRUE.equals(employee.getActive())) {
-            throw new IllegalArgumentException(
-                    "Cannot assign an inactive employee to a Project KPA");
-        }
-
-        boolean belongsToDepartment =
-                employee.getDepartmentDesignations()
-                        .stream()
-                        .anyMatch(departmentDesignation ->
-                                departmentDesignation
-                                        .getDepartment()
-                                        .getId()
-                                        .equals(departmentId));
-
-        if (!belongsToDepartment) {
-            throw new IllegalArgumentException(
-                    "Employee does not belong to the department of this Project KPA");
-        }
+        EmployeeEntity employee = getAssignableEmployee(request.employeeId(), departmentIdOf(projectKpa));
 
         ProjectKpaEmployeeEntity existingAssignment =
                 projectKpaEmployeeRepository
@@ -403,5 +364,119 @@ public class ProjectKpaEmployeeServiceImpl
 
         throw new AccessDeniedException(
                 "You do not have permission to view this assignment");
+    }
+
+    /* Tasks belong to the employee who did them, so only an assignment without tasks can change. */
+    @Override
+    public ProjectKpaEmployeeResponse update(Long id, ProjectKpaEmployeeUpdateRequest request) {
+
+        ProjectKpaEmployeeEntity assignment = getAssignment(id);
+
+        accessScopeService.validateDepartmentAccess(departmentIdOf(assignment.getProjectKpa()));
+
+        Long projectKpaId = request.projectKpaId() != null ? request.projectKpaId() : assignment.getProjectKpa().getId();
+        Long employeeId = request.employeeId() != null ? request.employeeId() : assignment.getEmployee().getId();
+
+        if (projectKpaId.equals(assignment.getProjectKpa().getId()) && employeeId.equals(assignment.getEmployee().getId())) {
+            return projectKpaEmployeeMapper.toResponse(assignment);
+        }
+
+        DeletionGuard.requireUnused("KPA assignment", "changed", Map.of("tasks", projectKpaEmployeeRepository.countTasks(id)));
+
+        // Same rules as a new assignment, including the manager's department.
+        ProjectKpaEntity projectKpa = getAssignableKpa(projectKpaId);
+        EmployeeEntity employee = getAssignableEmployee(employeeId, departmentIdOf(projectKpa));
+
+        if (projectKpaEmployeeRepository.existsByProjectKpaIdAndEmployeeId(projectKpaId, employeeId)) {
+            throw new IllegalArgumentException("Employee is already assigned to this Project KPA");
+        }
+
+        assignment.setProjectKpa(projectKpa);
+        assignment.setEmployee(employee);
+
+        return projectKpaEmployeeMapper.toResponse(projectKpaEmployeeRepository.saveAndFlush(assignment));
+    }
+
+
+    @Override
+    public void delete(Long id) {
+
+        ProjectKpaEmployeeEntity assignment = getAssignment(id);
+
+        DeletionGuard.requireUnused("KPA assignment", Map.of("tasks", projectKpaEmployeeRepository.countTasks(id)));
+
+        projectKpaEmployeeRepository.delete(assignment);
+        projectKpaEmployeeRepository.flush();
+    }
+
+
+    private ProjectKpaEmployeeEntity getAssignment(Long id) {
+
+        return projectKpaEmployeeRepository.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("Project KPA Employee assignment not found with id: " + id));
+    }
+
+
+    private Long departmentIdOf(ProjectKpaEntity projectKpa) {
+
+        return projectKpa.getProjectKra().getProjectDepartment().getDepartment().getId();
+    }
+
+
+    private ProjectKpaEntity getAssignableKpa(Long projectKpaId) {
+
+        ProjectKpaEntity projectKpa =
+                projectKpaRepository.findById(projectKpaId)
+                        .orElseThrow(() ->
+                                new IllegalArgumentException(
+                                        "Project KPA not found with id: "
+                                                + projectKpaId));
+
+        Long departmentId =
+                projectKpa.getProjectKra()
+                        .getProjectDepartment()
+                        .getDepartment()
+                        .getId();
+
+        accessScopeService.validateDepartmentAccess(departmentId);
+
+        if (!Boolean.TRUE.equals(projectKpa.getActive())) {
+            throw new IllegalArgumentException(
+                    "Cannot assign employee to an inactive Project KPA");
+        }
+
+        return projectKpa;
+    }
+
+
+    private EmployeeEntity getAssignableEmployee(Long employeeId, Long departmentId) {
+
+        EmployeeEntity employee =
+                employeeRepository.findById(employeeId)
+                        .orElseThrow(() ->
+                                new IllegalArgumentException(
+                                        "Employee not found with id: "
+                                                + employeeId));
+
+        if (!Boolean.TRUE.equals(employee.getActive())) {
+            throw new IllegalArgumentException(
+                    "Cannot assign an inactive employee to a Project KPA");
+        }
+
+        boolean belongsToDepartment =
+                employee.getDepartmentDesignations()
+                        .stream()
+                        .anyMatch(departmentDesignation ->
+                                departmentDesignation
+                                        .getDepartment()
+                                        .getId()
+                                        .equals(departmentId));
+
+        if (!belongsToDepartment) {
+            throw new IllegalArgumentException(
+                    "Employee does not belong to the department of this Project KPA");
+        }
+
+        return employee;
     }
 }

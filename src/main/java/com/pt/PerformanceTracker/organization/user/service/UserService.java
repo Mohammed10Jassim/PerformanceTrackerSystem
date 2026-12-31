@@ -1,5 +1,7 @@
 package com.pt.PerformanceTracker.organization.user.service;
 
+import com.pt.PerformanceTracker.organization.user.dto.responseDto.UserRoleResponseDto;
+import com.pt.PerformanceTracker.organization.user.dto.requestDto.PatchUserRequestDto;
 import com.pt.PerformanceTracker.organization.user.dto.requestDto.UpdateUserRequestDto;
 import com.pt.PerformanceTracker.organization.user.dto.responseDto.UserResponseDto;
 
@@ -19,4 +21,10 @@ public interface UserService {
     UserResponseDto activateUser(Long userId);
 
     UserResponseDto deactivateUser(Long userId);
+
+    UserResponseDto patchUser(Long userId, PatchUserRequestDto request);
+
+    List<UserRoleResponseDto> getAssignableRoles();
+
+    void deleteUser(Long userId);
 }

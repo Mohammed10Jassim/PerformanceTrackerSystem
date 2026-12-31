@@ -574,7 +574,7 @@ The configured paths are:
 - `/v3/api-docs`
 - `/swagger-ui.html`
 
-API documentation access is intended to be restricted to authorized administrative roles in the current security-audit iteration.
+Swagger opens without a login in the `dev` profile only (`app.swagger.public=true`). Elsewhere it needs an `ADMIN` or `HR_ADMIN` token.
 
 Verify the actual endpoint behavior after deployment rather than assuming that a configuration property alone enforces authorization.
 

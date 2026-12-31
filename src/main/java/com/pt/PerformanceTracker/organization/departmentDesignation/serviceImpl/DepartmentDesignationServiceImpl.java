@@ -1,5 +1,9 @@
 package com.pt.PerformanceTracker.organization.departmentDesignation.serviceImpl;
 
+import java.util.Map;
+import com.pt.PerformanceTracker.security.access.AccessScopeService;
+import com.pt.PerformanceTracker.common.util.DeletionGuard;
+import com.pt.PerformanceTracker.organization.departmentDesignation.dto.requestDto.UpdateDepartmentDesignationRequestDto;
 import com.pt.PerformanceTracker.common.exception.DuplicateResourceException;
 import com.pt.PerformanceTracker.common.exception.ResourceAlreadyActiveException;
 import com.pt.PerformanceTracker.common.exception.ResourceAlreadyInactiveException;
@@ -36,6 +40,7 @@ public class DepartmentDesignationServiceImpl implements DepartmentDesignationSe
     private final DepartmentRepository departmentRepository;
     private final DesignationRepository designationRepository;
     private final DepartmentDesignationMapper departmentDesignationMapper;
+    private final AccessScopeService accessScopeService;
 
     @Override
     public DepartmentDesignationResponseDto createDepartmentDesignation(CreateDepartmentDesignationRequestDto request)
@@ -123,5 +128,56 @@ public class DepartmentDesignationServiceImpl implements DepartmentDesignationSe
         {
             throw new DuplicateResourceException(ErrorCode.DEPARTMENT_DESIGNATION_ALREADY_EXISTS, "Department Designation Mapping", "departmentId/designationId", departmentId + "/" + designationId);
         }
+    }
+
+    /*
+     * Employees point to this link, so changing a used one would silently move
+     * them to another department or designation. Only unused links can change.
+     */
+    @Override
+    public DepartmentDesignationResponseDto updateDepartmentDesignation(Long id, UpdateDepartmentDesignationRequestDto request)
+    {
+        DepartmentDesignationEntity entity = getDepartmentDesignationEntity(id);
+
+        Long departmentId = request.departmentId() != null ? request.departmentId() : entity.getDepartment().getId();
+        Long designationId = request.designationId() != null ? request.designationId() : entity.getDesignation().getId();
+
+        // Managers may only change links inside their own department.
+        if (!accessScopeService.isAdminOrHrAdmin())
+        {
+            accessScopeService.validateDepartmentAccess(entity.getDepartment().getId());
+            accessScopeService.validateDepartmentAccess(departmentId);
+        }
+
+        if (departmentId.equals(entity.getDepartment().getId()) && designationId.equals(entity.getDesignation().getId()))
+        {
+            return departmentDesignationMapper.toResponse(entity);
+        }
+
+        DeletionGuard.requireUnused("Department designation", "changed", Map.of("employees", departmentDesignationRepository.countEmployees(id)));
+
+        DepartmentEntity department = getDepartment(departmentId);
+        DesignationEntity designation = getDesignation(designationId);
+
+        validateDepartmentDesignationMapping(departmentId, designationId);
+
+        entity.setDepartment(department);
+        entity.setDesignation(designation);
+
+        return departmentDesignationMapper.toResponse(departmentDesignationRepository.saveAndFlush(entity));
+    }
+
+
+    @Override
+    public void deleteDepartmentDesignation(Long id)
+    {
+        DepartmentDesignationEntity entity = getDepartmentDesignationEntity(id);
+
+        DeletionGuard.requireUnused("Department designation", Map.of("employees", departmentDesignationRepository.countEmployees(id)));
+
+        departmentDesignationRepository.delete(entity);
+        departmentDesignationRepository.flush();
+
+        log.info("Department designation permanently deleted. Id: {}", id);
     }
 }

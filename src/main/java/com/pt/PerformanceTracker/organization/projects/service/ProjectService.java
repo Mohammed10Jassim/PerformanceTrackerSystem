@@ -26,4 +26,6 @@ public interface ProjectService {
     void activateProject(Long projectId);
 
     void deactivateProject(Long projectId);
+
+    void deleteProject(Long projectId);
 }

@@ -10,6 +10,9 @@ public interface AccessScopeService {
 
     boolean isHrAdmin(UserEntity user);
 
+    /** ADMIN or HR_ADMIN. Role check only: does not need a linked PMS user. */
+    boolean isAdminOrHrAdmin();
+
     boolean hasManagementRole(UserEntity user);
 
     boolean canAccessDepartment(UserEntity user, Long departmentId);

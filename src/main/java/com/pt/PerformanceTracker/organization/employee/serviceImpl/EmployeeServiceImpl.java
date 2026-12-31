@@ -1,5 +1,11 @@
 package com.pt.PerformanceTracker.organization.employee.serviceImpl;
 
+import java.util.stream.Collectors;
+import java.util.Objects;
+import java.util.Map;
+import com.pt.PerformanceTracker.common.util.DeletionGuard;
+import com.pt.PerformanceTracker.organization.employee.dto.requestDto.UpdateOwnProfileRequestDto;
+import com.pt.PerformanceTracker.organization.employee.dto.requestDto.PatchEmployeeRequestDto;
 import com.pt.PerformanceTracker.common.exception.ResourceAlreadyExistsException;
 import com.pt.PerformanceTracker.common.exception.ResourceAlreadyActiveException;
 import com.pt.PerformanceTracker.common.exception.ResourceAlreadyInactiveException;
@@ -199,15 +205,30 @@ public class EmployeeServiceImpl implements EmployeeService
     {
         EmployeeEntity employee = getEmployeeEntity(employeeId);
 
+        boolean admin = accessScopeService.isAdminOrHrAdmin();
+
+        if (!admin)
+        {
+            validateManagerUpdate(employee, request);
+        }
+
         Set<DepartmentDesignationEntity> mappings = getDepartmentDesignations(request.getDepartmentDesignationIds());
 
         validateSameDepartment(mappings);
+
+        // A manager cannot move an employee into another department.
+        if (!admin)
+        {
+            accessScopeService.validateDepartmentAccess(mappings.iterator().next().getDepartment().getId());
+        }
 
         employeeMapper.updateEmployeeFromRequest(request, employee);
 
         employee.setDepartmentDesignations(mappings);
 
         EmployeeEntity updated = employeeRepository.save(employee);
+
+        copyNameToUserAccount(updated);
 
         log.info("Employee updated successfully. Id: {}", employeeId);
 
@@ -219,8 +240,7 @@ public class EmployeeServiceImpl implements EmployeeService
     @Override
     public EmployeeResponseDto updateOwnPhone(UpdatePhoneRequestDto request)
     {
-        // The employee comes from the login, never from the client.
-        EmployeeEntity employee = getEmployeeEntity(customUserService.getCurrentUser().getEmployee().getId());
+        EmployeeEntity employee = getOwnEmployee();
 
         employee.setPhone(employeeMapper.emptyToNull(request.getPhone()));
 
@@ -287,6 +307,130 @@ public class EmployeeServiceImpl implements EmployeeService
             keycloakUserService.updateUserEnabled(user.getKeycloakId(), enabled);
         });
     }
+
+    @Override
+    public EmployeeResponseDto patchEmployee(Long employeeId, PatchEmployeeRequestDto request)
+    {
+        EmployeeEntity employee = getEmployeeEntity(employeeId);
+
+        Set<Long> designationIds = request.departmentDesignationIds() != null ? request.departmentDesignationIds() : designationIds(employee);
+
+        if (designationIds.isEmpty())
+        {
+            throw new IllegalArgumentException("departmentDesignationIds is required because this employee has no designation yet.");
+        }
+
+        UpdateEmployeeRequestDto update = new UpdateEmployeeRequestDto();
+        update.setFirstName(request.firstName() != null ? request.firstName().trim() : employee.getFirstName());
+        update.setLastName(request.lastName() != null ? request.lastName().trim() : employee.getLastName());
+        update.setPhone(request.phone());
+        update.setJoiningDate(request.joiningDate() != null ? request.joiningDate() : employee.getJoiningDate());
+        update.setDepartmentDesignationIds(designationIds);
+
+        return updateEmployee(employeeId, update);
+    }
+
+
+    @Override
+    @Transactional(readOnly = true)
+    public EmployeeResponseDto getOwnProfile()
+    {
+        return employeeMapper.toResponse(getOwnEmployee());
+    }
+
+
+    @Override
+    public EmployeeResponseDto updateOwnProfile(UpdateOwnProfileRequestDto request)
+    {
+        EmployeeEntity employee = getOwnEmployee();
+
+        if (request.firstName() != null)
+        {
+            employee.setFirstName(request.firstName().trim());
+        }
+
+        if (request.lastName() != null)
+        {
+            employee.setLastName(request.lastName().trim());
+        }
+
+        if (request.phone() != null)
+        {
+            employee.setPhone(employeeMapper.emptyToNull(request.phone()));
+        }
+
+        EmployeeEntity updated = employeeRepository.save(employee);
+
+        copyNameToUserAccount(updated);
+
+        log.info("Employee updated their own profile. Id: {}", updated.getId());
+
+        return employeeMapper.toResponse(updated);
+    }
+
+
+    @Override
+    public void deleteEmployee(Long employeeId)
+    {
+        EmployeeEntity employee = getEmployeeEntity(employeeId);
+
+        DeletionGuard.requireUnused("Employee", Map.of(
+                "KPA assignments", employeeRepository.countKpaAssignments(employeeId),
+                "user accounts", employeeRepository.countUserAccounts(employeeId)));
+
+        employeeRepository.delete(employee);
+        employeeRepository.flush();
+
+        log.info("Employee permanently deleted. Id: {}", employeeId);
+    }
+
+
+    /*
+     * Managers may update employees of their own department. On their own record they are
+     * limited to personal details, so they cannot change their own designation or joining date.
+     */
+    private void validateManagerUpdate(EmployeeEntity employee, UpdateEmployeeRequestDto request)
+    {
+        UserEntity currentUser = customUserService.getCurrentUser();
+
+        boolean ownDepartment = employee.getDepartmentDesignations().stream()
+                .anyMatch(mapping -> accessScopeService.canAccessDepartment(currentUser, mapping.getDepartment().getId()));
+
+        if (!ownDepartment)
+        {
+            throw new AccessDeniedException("You can only update employees of your own department");
+        }
+
+        boolean ownRecord = employee.getId().equals(currentUser.getEmployee().getId());
+
+        if (ownRecord && (!designationIds(employee).equals(request.getDepartmentDesignationIds())
+                || !Objects.equals(employee.getJoiningDate(), request.getJoiningDate())))
+        {
+            throw new AccessDeniedException("You can only change your own name and phone. Ask HR to change your designation or joining date");
+        }
+    }
+
+    private Set<Long> designationIds(EmployeeEntity employee)
+    {
+        return employee.getDepartmentDesignations().stream().map(DepartmentDesignationEntity::getId).collect(Collectors.toSet());
+    }
+
+    /* The employee comes from the login, never from the client. */
+    private EmployeeEntity getOwnEmployee()
+    {
+        return getEmployeeEntity(customUserService.getCurrentUser().getEmployee().getId());
+    }
+
+    /* The user account keeps a copy of the name; the Keycloak sync copies it the same way. */
+    private void copyNameToUserAccount(EmployeeEntity employee)
+    {
+        userRepository.findByEmployeeId(employee.getId()).ifPresent(user ->
+        {
+            user.setFirstName(employee.getFirstName());
+            user.setLastName(employee.getLastName());
+        });
+    }
+
 
     private EmployeeEntity getEmployeeEntity(Long id)
     {

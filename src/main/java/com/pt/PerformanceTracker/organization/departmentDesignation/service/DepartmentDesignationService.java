@@ -1,5 +1,6 @@
 package com.pt.PerformanceTracker.organization.departmentDesignation.service;
 
+import com.pt.PerformanceTracker.organization.departmentDesignation.dto.requestDto.UpdateDepartmentDesignationRequestDto;
 import com.pt.PerformanceTracker.organization.departmentDesignation.dto.requestDto.CreateDepartmentDesignationRequestDto;
 import com.pt.PerformanceTracker.organization.departmentDesignation.dto.responseDto.DepartmentDesignationResponseDto;
 import org.springframework.data.domain.Page;
@@ -18,4 +19,8 @@ public interface DepartmentDesignationService
     DepartmentDesignationResponseDto activateDepartmentDesignation(Long id);
 
     DepartmentDesignationResponseDto deactivateDepartmentDesignation(Long id);
+
+    DepartmentDesignationResponseDto updateDepartmentDesignation(Long id, UpdateDepartmentDesignationRequestDto request);
+
+    void deleteDepartmentDesignation(Long id);
 }

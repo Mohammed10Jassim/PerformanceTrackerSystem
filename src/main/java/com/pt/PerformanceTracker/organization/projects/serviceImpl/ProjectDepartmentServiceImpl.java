@@ -1,5 +1,8 @@
 package com.pt.PerformanceTracker.organization.projects.serviceImpl;
 
+import java.util.Map;
+import com.pt.PerformanceTracker.common.util.DeletionGuard;
+import com.pt.PerformanceTracker.organization.projects.dto.ProjectDepartmentUpdateRequest;
 import com.pt.PerformanceTracker.organization.department.entity.DepartmentEntity;
 import com.pt.PerformanceTracker.organization.department.repository.DepartmentRepository;
 import com.pt.PerformanceTracker.organization.projects.dto.ProjectDepartmentCreateRequest;
@@ -44,29 +47,9 @@ public class ProjectDepartmentServiceImpl implements ProjectDepartmentService {
     public ProjectDepartmentResponse assignDepartmentToProject(
             ProjectDepartmentCreateRequest request) {
 
-        ProjectEntity project =
-                projectRepository.findById(request.projectId())
-                        .orElseThrow(() ->
-                                new IllegalArgumentException(
-                                        "Project not found with id: "
-                                                + request.projectId()));
+        ProjectEntity project = getAssignableProject(request.projectId());
 
-        if (!Boolean.TRUE.equals(project.getActive())) {
-            throw new IllegalArgumentException(
-                    "Cannot assign a department to an inactive project");
-        }
-
-        DepartmentEntity department =
-                departmentRepository.findById(request.departmentId())
-                        .orElseThrow(() ->
-                                new IllegalArgumentException(
-                                        "Department not found with id: "
-                                                + request.departmentId()));
-
-        if (!Boolean.TRUE.equals(department.getActive())) {
-            throw new IllegalArgumentException(
-                    "Cannot assign an inactive department to a project");
-        }
+        DepartmentEntity department = getAssignableDepartment(request.departmentId());
 
         /*
          * Validate that the current user has access
@@ -402,5 +385,91 @@ public class ProjectDepartmentServiceImpl implements ProjectDepartmentService {
                 });
 
         return departmentIds;
+    }
+
+    /*
+     * KRAs hang below this link, so changing a used one would silently move them.
+     * Only unused links can change; to move a KRA, update the KRA itself.
+     */
+    @Override
+    public ProjectDepartmentResponse update(Long id, ProjectDepartmentUpdateRequest request) {
+
+        ProjectDepartmentEntity mapping = getMapping(id);
+
+        Long projectId = request.projectId() != null ? request.projectId() : mapping.getProject().getId();
+        Long departmentId = request.departmentId() != null ? request.departmentId() : mapping.getDepartment().getId();
+
+        if (projectId.equals(mapping.getProject().getId()) && departmentId.equals(mapping.getDepartment().getId())) {
+            return projectDepartmentMapper.toResponse(mapping);
+        }
+
+        DeletionGuard.requireUnused("Project department", "changed", Map.of("KRAs", projectDepartmentRepository.countKras(id)));
+
+        ProjectEntity project = getAssignableProject(projectId);
+        DepartmentEntity department = getAssignableDepartment(departmentId);
+
+        if (projectDepartmentRepository.existsByProjectIdAndDepartmentId(projectId, departmentId)) {
+            throw new IllegalArgumentException("Department is already assigned to this project");
+        }
+
+        mapping.setProject(project);
+        mapping.setDepartment(department);
+
+        return projectDepartmentMapper.toResponse(projectDepartmentRepository.saveAndFlush(mapping));
+    }
+
+
+    @Override
+    public void delete(Long id) {
+
+        ProjectDepartmentEntity mapping = getMapping(id);
+
+        DeletionGuard.requireUnused("Project department", Map.of("KRAs", projectDepartmentRepository.countKras(id)));
+
+        projectDepartmentRepository.delete(mapping);
+        projectDepartmentRepository.flush();
+    }
+
+
+    private ProjectDepartmentEntity getMapping(Long id) {
+
+        return projectDepartmentRepository.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("Project department mapping not found with id: " + id));
+    }
+
+
+    private ProjectEntity getAssignableProject(Long projectId) {
+
+        ProjectEntity project =
+                projectRepository.findById(projectId)
+                        .orElseThrow(() ->
+                                new IllegalArgumentException(
+                                        "Project not found with id: "
+                                                + projectId));
+
+        if (!Boolean.TRUE.equals(project.getActive())) {
+            throw new IllegalArgumentException(
+                    "Cannot assign a department to an inactive project");
+        }
+
+        return project;
+    }
+
+
+    private DepartmentEntity getAssignableDepartment(Long departmentId) {
+
+        DepartmentEntity department =
+                departmentRepository.findById(departmentId)
+                        .orElseThrow(() ->
+                                new IllegalArgumentException(
+                                        "Department not found with id: "
+                                                + departmentId));
+
+        if (!Boolean.TRUE.equals(department.getActive())) {
+            throw new IllegalArgumentException(
+                    "Cannot assign an inactive department to a project");
+        }
+
+        return department;
     }
 }

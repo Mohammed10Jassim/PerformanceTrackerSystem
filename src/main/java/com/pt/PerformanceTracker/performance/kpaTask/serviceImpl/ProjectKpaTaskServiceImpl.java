@@ -857,4 +857,18 @@ public class ProjectKpaTaskServiceImpl
                 task.getActive()
         );
     }
+
+    @Override
+    public void deleteTask(Long taskId) {
+
+        ProjectKpaTaskEntity task = projectKpaTaskRepository.findById(taskId)
+                .orElseThrow(() -> new IllegalArgumentException("Task not found with id: " + taskId));
+
+        ProjectKpaEmployeeEntity assignment = task.getKpaEmployeeAssignment();
+
+        projectKpaTaskRepository.delete(task);
+        projectKpaTaskRepository.flush();
+
+        recalculateCompletionPercentage(assignment);
+    }
 }

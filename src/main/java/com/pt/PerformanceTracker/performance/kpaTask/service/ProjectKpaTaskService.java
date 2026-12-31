@@ -20,4 +20,6 @@ public interface ProjectKpaTaskService
     void activateTask(Long taskId);
 
     void deactivateTask(Long taskId);
+
+    void deleteTask(Long taskId);
 }

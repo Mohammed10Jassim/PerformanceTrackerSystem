@@ -21,4 +21,6 @@ public interface ProjectKpaService
     void activateProjectKpa(Long projectKpaId);
 
     void deactivateProjectKpa(Long projectKpaId);
+
+    void deleteProjectKpa(Long projectKpaId);
 }

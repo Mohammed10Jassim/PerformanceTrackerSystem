@@ -1,5 +1,9 @@
 package com.pt.PerformanceTracker.organization.department.serviceImpl;
 
+import java.util.Map;
+import com.pt.PerformanceTracker.security.access.AccessScopeService;
+import com.pt.PerformanceTracker.common.util.DeletionGuard;
+import com.pt.PerformanceTracker.organization.department.dto.requestDto.PatchDepartmentRequestDto;
 import com.pt.PerformanceTracker.common.exception.DuplicateResourceException;
 import com.pt.PerformanceTracker.common.exception.ResourceAlreadyActiveException;
 import com.pt.PerformanceTracker.common.exception.ResourceAlreadyInactiveException;
@@ -28,6 +32,7 @@ public class DepartmentServiceImpl implements DepartmentService
 
     private final DepartmentRepository departmentRepository;
     private final DepartmentMapper departmentMapper;
+    private final AccessScopeService accessScopeService;
 
     @Override
     public DepartmentResponseDto createDepartment(CreateDepartmentRequestDto departmentRequestDto)
@@ -57,6 +62,12 @@ public class DepartmentServiceImpl implements DepartmentService
     {
 
         DepartmentEntity department = getDepartmentEntity(departmentId);
+
+        // Managers may update only their own department.
+        if (!accessScopeService.isAdminOrHrAdmin())
+        {
+            accessScopeService.validateDepartmentAccess(departmentId);
+        }
 
         validateDepartmentNameForUpdate(departmentId, request.getDepartmentName());
 
@@ -126,6 +137,32 @@ public class DepartmentServiceImpl implements DepartmentService
         log.info("Deactivating Department Id : {}", departmentId);
 
         return departmentMapper.toResponse(departmentRepository.save(department));
+    }
+
+
+    @Override
+    public DepartmentResponseDto patchDepartment(Long departmentId, PatchDepartmentRequestDto request)
+    {
+        String name = request.departmentName() != null ? request.departmentName().trim() : getDepartmentEntity(departmentId).getDepartmentName();
+
+        return updateDepartment(departmentId, UpdateDepartmentRequestDto.builder().departmentName(name).description(request.description()).build());
+    }
+
+
+    @Override
+    public void deleteDepartment(Long departmentId)
+    {
+        DepartmentEntity department = getDepartmentEntity(departmentId);
+
+        DeletionGuard.requireUnused("Department", Map.of(
+                "designations", departmentRepository.countDesignationLinks(departmentId),
+                "projects", departmentRepository.countProjectLinks(departmentId),
+                "employees", departmentRepository.countEmployees(departmentId)));
+
+        departmentRepository.delete(department);
+        departmentRepository.flush();
+
+        log.info("Department permanently deleted. Id: {}", departmentId);
     }
 
 

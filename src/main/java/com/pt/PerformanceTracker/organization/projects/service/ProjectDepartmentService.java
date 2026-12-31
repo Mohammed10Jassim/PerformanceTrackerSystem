@@ -1,5 +1,6 @@
 package com.pt.PerformanceTracker.organization.projects.service;
 
+import com.pt.PerformanceTracker.organization.projects.dto.ProjectDepartmentUpdateRequest;
 import com.pt.PerformanceTracker.organization.projects.dto.ProjectDepartmentCreateRequest;
 import com.pt.PerformanceTracker.organization.projects.dto.ProjectDepartmentResponse;
 import com.pt.PerformanceTracker.organization.projects.enums.ProjectStatus;
@@ -19,4 +20,8 @@ public interface ProjectDepartmentService {
     void activate(Long id);
 
     void deactivate(Long id);
+
+    ProjectDepartmentResponse update(Long id, ProjectDepartmentUpdateRequest request);
+
+    void delete(Long id);
 }

@@ -1,5 +1,7 @@
 package com.pt.PerformanceTracker.organization.designation.serviceImpl;
 
+import com.pt.PerformanceTracker.common.util.DeletionGuard;
+import com.pt.PerformanceTracker.organization.designation.dto.requestDto.PatchDesignationRequestDto;
 import com.pt.PerformanceTracker.common.exception.DuplicateResourceException;
 import com.pt.PerformanceTracker.common.exception.ResourceAlreadyActiveException;
 import com.pt.PerformanceTracker.common.exception.ResourceAlreadyInactiveException;
@@ -339,5 +341,29 @@ public class DesignationServiceImpl implements DesignationService {
                         );
                     }
                 });
+    }
+
+    @Override
+    public DesignationResponseDto patchDesignation(Long designationId, PatchDesignationRequestDto request)
+    {
+        UpdateDesignationRequestDto update = new UpdateDesignationRequestDto();
+        update.setDesignationName(request.designationName() != null ? request.designationName().trim() : getDesignationEntity(designationId).getDesignationName());
+        update.setDescription(request.description());
+
+        return updateDesignation(designationId, update);
+    }
+
+
+    @Override
+    public void deleteDesignation(Long designationId)
+    {
+        DesignationEntity designation = getDesignationEntity(designationId);
+
+        DeletionGuard.requireUnused("Designation", Map.of("departments", designationRepository.countDepartmentLinks(designationId)));
+
+        designationRepository.delete(designation);
+        designationRepository.flush();
+
+        log.info("Designation permanently deleted. Id: {}", designationId);
     }
 }

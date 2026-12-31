@@ -35,6 +35,11 @@ public class SecurityConfig
     @Value("${app.cors.allowed-origins:http://localhost:3000,http://localhost:5173}")
     private String allowedOrigins;
 
+    // A browser cannot send a token when it opens Swagger, so the dev profile serves the pages openly.
+    // The APIs themselves always need a token. Stays false in production.
+    @Value("${app.swagger.public:false}")
+    private boolean swaggerPublic;
+
     @Bean
     public JwtAuthenticationConverter jwtAuthenticationConverter()
     {
@@ -52,10 +57,22 @@ public class SecurityConfig
                 .csrf(csrf -> csrf.disable())
                 .cors(cors->cors.configurationSource(corsConfigurationSource()))
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/error", "/actuator/health", "/actuator/info").permitAll()
-                        .requestMatchers("/swagger-ui/**", "/v3/api-docs/**", "/swagger-ui.html").hasAnyRole("ADMIN", "HR_ADMIN")
-                        .anyRequest().authenticated())
+                .authorizeHttpRequests(auth ->
+                {
+                    auth.requestMatchers("/error", "/actuator/health", "/actuator/info").permitAll();
+
+                    var swagger = auth.requestMatchers("/swagger-ui/**", "/v3/api-docs/**", "/swagger-ui.html");
+                    if (swaggerPublic)
+                    {
+                        swagger.permitAll();
+                    }
+                    else
+                    {
+                        swagger.hasAnyRole("ADMIN", "HR_ADMIN");
+                    }
+
+                    auth.anyRequest().authenticated();
+                })
                 .exceptionHandling(exception -> exception.authenticationEntryPoint(authenticationEntrypoint).accessDeniedHandler(accessDeniedHandler))
                 .oauth2ResourceServer(oauth2 -> oauth2.jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter())))
                 .addFilterAfter(new DeactivatedAccountFilter(userRepository, objectMapper), BearerTokenAuthenticationFilter.class)

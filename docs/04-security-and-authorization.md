@@ -96,6 +96,23 @@ assigned in the database.
 | `UserController` | `GET /users/{id}`, `GET /users/employee/{id}`, `GET /users` | `POST /users`, `PUT /users/{id}`, `PATCH /activate/{id}`, `PATCH /deactivate/{id}` | `ADMIN`, `HR_ADMIN` |
 | `KeycloakUserController` | `GET /keycloak/users`, `GET /keycloak/verify-users` | `POST /keycloak/sync-users` (also adds missing Keycloak roles to `user_roles`; never removes any) | `ADMIN`, `HR_ADMIN` |
 
+### Update and delete rules
+
+These rules replace anything different in the table above.
+
+| Action | EMPLOYEE | MANAGER | ADMIN, HR_ADMIN |
+|---|---|---|---|
+| `PATCH /employees/me` (first name, last name, phone) | own record | own record | own record |
+| `PATCH` / `PUT` `/update/{id}` on departments, employees, department-designations, KRAs, KPAs, assignments, tasks | own task status only | own department | all |
+| `PATCH /update/{id}` on projects, project-departments, designations, users | no | no | all |
+| `DELETE /delete/{id}` on every module | no | no | all |
+
+- Managers cannot move an employee into another department, or change their own designation or joining date.
+- `DELETE` removes the row. It is refused with **409 / `GEN-003`** while other rows depend on it (`DeletionGuard`); nothing cascades.
+- Links (department-designation, project-department, assignment) can only be changed while nothing uses them.
+- Deleting a user also disables their Keycloak login, because the roles in a valid token would keep working. The Keycloak account is kept.
+- Every endpoint's roles are shown in Swagger, read from `@PreAuthorize`.
+
 **Notes:**
 - `ProjectKpaController` uses **`HR_MANAGER`** (not `HR_ADMIN`). This is the only occurrence. If your
   Keycloak roles are `HR_ADMIN`, users with that role cannot write KPAs via that controller.
@@ -198,9 +215,9 @@ PermitAll in `SecurityConfig`:
 |------|--------|
 | `/error` | Spring Boot error handling |
 | `/actuator/**` | health/metrics/info (all exposed) |
-| `/swagger-ui/**` | Swagger UI assets |
-| `/v3/api-docs/**` | OpenAPI JSON |
-| `/swagger-ui.html` | Swagger UI root |
+
+Swagger (`/swagger-ui/**`, `/swagger-ui.html`, `/v3/api-docs/**`) needs an `ADMIN` or `HR_ADMIN` token, unless
+`app.swagger.public=true`. Only the `dev` profile sets it, because a browser cannot send a token when it opens the page.
 
 `/enums/**`, `/security/**`, `/keycloak/**` require authentication.
 
