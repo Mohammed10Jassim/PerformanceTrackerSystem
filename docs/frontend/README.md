@@ -211,6 +211,7 @@ Only offer the statuses that `available-statuses` returns; other changes are rej
 | `POST /department-designations/create` | Admins | Link a designation to a department (`departmentId`, `designationId`) |
 | `PATCH /department-designations/activate/{id}`, `/deactivate/{id}` | Admins | Manage those links |
 | `GET /employees?employeeCode=&departmentId=&designationId=&search=` | All (results depend on role) | Server-side employee filters |
+| `PATCH /employees/me/phone` with `{"phone": "+919876543210"}` | Any role, own record only | "Edit mobile number" in the profile. 7 to 15 digits, optional leading `+`, no spaces; `""` clears it |
 | `GET /users/employee/{employeeId}` | Admins | Login account on the employee page |
 | `GET /keycloak/users` | Admins | Keycloak accounts list |
 | `GET /keycloak/verify-users` | Admins | "Check accounts" report |

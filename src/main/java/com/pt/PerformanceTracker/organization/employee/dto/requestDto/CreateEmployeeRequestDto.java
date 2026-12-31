@@ -28,6 +28,9 @@ public class CreateEmployeeRequestDto
     @Size(max = 150, message = "Email cannot exceed 150 characters.")
     private String email;
 
+    @Pattern(regexp = PhoneFormat.REGEX, message = PhoneFormat.MESSAGE)
+    private String phone;
+
     private LocalDate joiningDate;
 
     @NotEmpty(message = "At least one designation is required.")

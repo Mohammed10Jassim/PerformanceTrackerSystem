@@ -28,6 +28,7 @@ public final class ApiMessages {
 
     public  static final String EMPLOYEE_CREATED = "Employee created successfully.";
     public  static final String EMPLOYEE_UPDATED = "Employee updated successfully.";
+    public static final String EMPLOYEE_PHONE_UPDATED = "Phone number updated successfully.";
     public static final String EMPLOYEE_FETCHED = "Employee fetched successfully.";
     public static final String EMPLOYEES_FETCHED = "Employees fetched successfully.";
     public static final String EMPLOYEE_ACTIVATED = "Employee activated successfully.";

@@ -2,6 +2,7 @@ package com.pt.PerformanceTracker.organization.employee.service;
 
 import com.pt.PerformanceTracker.organization.employee.dto.requestDto.CreateEmployeeRequestDto;
 import com.pt.PerformanceTracker.organization.employee.dto.requestDto.UpdateEmployeeRequestDto;
+import com.pt.PerformanceTracker.organization.employee.dto.requestDto.UpdatePhoneRequestDto;
 import com.pt.PerformanceTracker.organization.employee.dto.responseDto.EmployeeResponseDto;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -18,6 +19,8 @@ public interface EmployeeService
     Page<EmployeeResponseDto> getEmployees(Long employeeCode, Long departmentId, Long designationId, String search, boolean activeOnly, Pageable pageable);
 
     EmployeeResponseDto updateEmployee(Long employeeId, UpdateEmployeeRequestDto request);
+
+    EmployeeResponseDto updateOwnPhone(UpdatePhoneRequestDto request);
 
     EmployeeResponseDto activateEmployee(Long employeeId);
 

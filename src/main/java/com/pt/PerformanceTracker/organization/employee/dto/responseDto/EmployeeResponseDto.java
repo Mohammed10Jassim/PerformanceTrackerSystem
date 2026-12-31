@@ -18,6 +18,7 @@ public class EmployeeResponseDto
     private String firstName;
     private String lastName;
     private String email;
+    private String phone;
     private LocalDate joiningDate;
     private EmployeeDepartmentResponseDto department;
     private Set<EmployeeDesignationResponseDto> designations;
