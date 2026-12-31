@@ -65,7 +65,7 @@ You are working in the **frontend** repository. Goal: the UI supports everything
 | `"phone": ""` | Clears the phone |
 | `"lastName": ""` | Allowed; some people have one name |
 | A date as `null` | Stays as it is. A saved date can be changed but **not cleared**, so don't offer "clear" |
-| An empty or blank name | Never send it. Validate in the form: some APIs reject it, others don't |
+| An empty or blank name | Never send it; validate in the form. The API returns 400, except KRA and task updates, which keep the old name |
 
 ## 2. What is missing or wrong in the live frontend
 
