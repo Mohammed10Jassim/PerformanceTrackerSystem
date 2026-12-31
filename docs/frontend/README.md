@@ -318,9 +318,11 @@ There are two different actions. Offer both, and make **Deactivate** the normal 
 
 Delete from the bottom up:
 
-- Task → assignment → KPA → KRA → project department → project
+- Task → KPA → KRA → project department → project
 - User account and assignments → employee
 - Employees → department designation → designation or department
+
+**Deleting a KPA:** unassign every employee first (`PATCH /project-kpa-employees/deactivate/{id}`). The unassigned rows are removed together with the KPA, so you don't delete them yourself. If the KPA still has tasks, also of unassigned employees, it returns 409: delete the tasks first, or deactivate the KPA to keep that history.
 
 Deleting a user also blocks their login. The Keycloak account and the employee stay, and "Sync users" creates the user again. Nobody can delete their own user account.
 
