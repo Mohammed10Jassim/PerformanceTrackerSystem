@@ -1,5 +1,8 @@
 package com.pt.PerformanceTracker.organization.projects.controller;
 
+import org.springdoc.core.annotations.ParameterObject;
+import io.swagger.v3.oas.annotations.Operation;
+import com.pt.PerformanceTracker.organization.projects.dto.ProjectDepartmentUpdateRequest;
 import com.pt.PerformanceTracker.organization.projects.dto.ProjectDepartmentCreateRequest;
 import com.pt.PerformanceTracker.organization.projects.dto.ProjectDepartmentResponse;
 import com.pt.PerformanceTracker.organization.projects.enums.ProjectStatus;
@@ -40,7 +43,7 @@ public class ProjectDepartmentController {
 
     @PreAuthorize("hasAnyRole('ADMIN', 'HR_ADMIN', 'MANAGER', 'EMPLOYEE')")
     @GetMapping
-    public ResponseEntity<Page<ProjectDepartmentResponse>> getProjectDepartments(@RequestParam(required = false) Long projectId, @RequestParam(required = false) Long departmentId, @RequestParam(required = false)ProjectStatus projectStatus, @RequestParam(defaultValue = "false") boolean activeOnly, Pageable pageable)
+    public ResponseEntity<Page<ProjectDepartmentResponse>> getProjectDepartments(@RequestParam(required = false) Long projectId, @RequestParam(required = false) Long departmentId, @RequestParam(required = false)ProjectStatus projectStatus, @RequestParam(defaultValue = "false") boolean activeOnly, @ParameterObject Pageable pageable)
     {
         return ResponseEntity.ok(projectDepartmentService.getProjectDepartments(projectId, departmentId,projectStatus, activeOnly, pageable));
     }
@@ -60,6 +63,23 @@ public class ProjectDepartmentController {
     public ResponseEntity<Void> deactivate(@PathVariable Long id)
     {
         projectDepartmentService.deactivate(id);
+        return ResponseEntity.noContent().build();
+    }
+
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_ADMIN')")
+    @Operation(summary = "Change the project or department of an unused link", description = "Returns 409 while KRAs use the link.")
+    @PatchMapping("/update/{id}")
+    public ResponseEntity<ProjectDepartmentResponse> update(@PathVariable Long id, @Valid @RequestBody ProjectDepartmentUpdateRequest request)
+    {
+        return ResponseEntity.ok(projectDepartmentService.update(id, request));
+    }
+
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_ADMIN')")
+    @Operation(summary = "Permanently delete a project-department link", description = "Removes the row from the database. Returns 409 while other records still use it.")
+    @DeleteMapping("/delete/{id}")
+    public ResponseEntity<Void> delete(@PathVariable Long id)
+    {
+        projectDepartmentService.delete(id);
         return ResponseEntity.noContent().build();
     }
 }

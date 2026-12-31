@@ -1,5 +1,7 @@
 package com.pt.PerformanceTracker.organization.employee.service;
 
+import com.pt.PerformanceTracker.organization.employee.dto.requestDto.UpdateOwnProfileRequestDto;
+import com.pt.PerformanceTracker.organization.employee.dto.requestDto.PatchEmployeeRequestDto;
 import com.pt.PerformanceTracker.organization.employee.dto.requestDto.CreateEmployeeRequestDto;
 import com.pt.PerformanceTracker.organization.employee.dto.requestDto.UpdateEmployeeRequestDto;
 import com.pt.PerformanceTracker.organization.employee.dto.requestDto.UpdatePhoneRequestDto;
@@ -25,4 +27,12 @@ public interface EmployeeService
     EmployeeResponseDto activateEmployee(Long employeeId);
 
     EmployeeResponseDto deactivateEmployee(Long employeeId);
+
+    EmployeeResponseDto patchEmployee(Long employeeId, PatchEmployeeRequestDto request);
+
+    EmployeeResponseDto getOwnProfile();
+
+    EmployeeResponseDto updateOwnProfile(UpdateOwnProfileRequestDto request);
+
+    void deleteEmployee(Long employeeId);
 }

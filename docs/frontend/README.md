@@ -8,7 +8,10 @@ What to fix and integrate in the Performance Tracker UI, based on the backend AP
 2. [Show real progress and target on KRAs](#2-show-real-progress-and-target-on-kras)
 3. [Remove calls to APIs that don't exist](#3-remove-calls-to-apis-that-dont-exist)
 4. [Integrate the APIs the UI doesn't use yet](#4-integrate-the-apis-the-ui-doesnt-use-yet)
-5. [Check every role](#5-check-every-role)
+5. [Add update and delete everywhere](#5-add-update-and-delete-everywhere)
+6. [Check every role](#6-check-every-role)
+
+**Integrate every backend API.** Work through the [API checklist](./api-checklist.md) and tick each one off. Use [Swagger](#swagger) for the exact fields.
 
 KPA Tasks already works; keep it as it is and only add the missing actions in step 4.
 
@@ -20,6 +23,16 @@ KPA Tasks already works; keep it as it is and only add the missing actions in st
 | Auth | Keycloak token on every request: `Authorization: Bearer <token>` |
 | Roles | `ADMIN`, `HR_ADMIN`, `MANAGER`, `EMPLOYEE` (client `performance-tracker`) |
 | Paging | `page` (starts at 0), `size` (default **20**), `sort=field,asc` |
+
+### Swagger
+
+Swagger lists every API with its fields, allowed roles and a "Try it out" button.
+
+1. Open `http://192.168.0.120:8080/swagger-ui.html` (the dev backend must be running; ask the backend team). The raw document for code generators is `/v3/api-docs`.
+2. Log in to the **dev** frontend, open the browser's Network tab and copy the token from any API request (the part after `Bearer `).
+3. In Swagger click **Authorize**, paste the token and confirm. It expires after a while; paste a new one when you get 401.
+
+"Try it out" changes real data in the dev database. Swagger is closed in production. Test with an admin, a manager and an employee login, because each may do different things.
 
 **Two response shapes**
 
@@ -36,7 +49,14 @@ Paged lists hold their rows in `content` and the full count in `totalElements`. 
 | 401 | Not logged in, or the token expired |
 | 403 | This role may not do or see this |
 | 404 | Not found |
-| 409 | Duplicate |
+| 409 | Duplicate, or the record is still in use (`errorCode` `GEN-003`) |
+| 502 | The login server (Keycloak) failed; nothing was saved, so offer "Try again" |
+
+**"CORS error" in the console:** the backend allows `GET`, `POST`, `PUT`, `PATCH` and `DELETE` from the dev and production sites, and its error responses carry the CORS headers too. If you still see one:
+
+1. Check the backend is running: open `/actuator/health`. A stopped server also shows up as a CORS error.
+2. Check the base URL. `localhost` means the computer the browser runs on.
+3. Put the base URL in one environment setting; never hard-code it or call the API through a different domain.
 
 ## 1. Fix "Assigned to employees" showing 0
 
@@ -211,21 +231,112 @@ Only offer the statuses that `available-statuses` returns; other changes are rej
 | `POST /department-designations/create` | Admins | Link a designation to a department (`departmentId`, `designationId`) |
 | `PATCH /department-designations/activate/{id}`, `/deactivate/{id}` | Admins | Manage those links |
 | `GET /employees?employeeCode=&departmentId=&designationId=&search=` | All (results depend on role) | Server-side employee filters |
-| `PATCH /employees/me/phone` with `{"phone": "+919876543210"}` | Any role, own record only | "Edit mobile number" in the profile. 7 to 15 digits, optional leading `+`, no spaces; `""` clears it |
+| `GET /employees/me` | All | The logged-in user's own record, for the profile page |
+| `PATCH /employees/me` | All, own record only | "Edit profile": see step 5 |
+| `PATCH /employees/me/phone` with `{"phone": "..."}` | All, own record only | Phone only; `PATCH /employees/me` covers this too |
+| `GET /users/roles` | Admins | Role picker with ids, for `/users/update/{userId}` |
 | `GET /users/employee/{employeeId}` | Admins | Login account on the employee page |
 | `GET /keycloak/users` | Admins | Keycloak accounts list |
 | `GET /keycloak/verify-users` | Admins | "Check accounts" report |
 | `GET /enums/task-statuses`, `GET /enums/project-statuses` | Any login | Status lists, instead of hard-coding them |
-| `GET /security/me` | Any login | Name and email in the profile |
+| `GET /security/me` | Any login | Login details from the token. For the name use `GET /employees/me`; the token keeps the old name after an edit |
 | `GET /security/authorities` | Any login | The logged-in user's roles |
-
-`PUT /users/update/{userId}` needs `roleIds`, but no API lists all roles with their ids. Ask the backend for one if the role picker is incomplete.
 
 ### Detail endpoints
 
 Use these for detail pages and deep links instead of searching a loaded list: `GET /departments/{id}`, `/designations/{id}`, `/department-designations/{id}`, `/employees/{id}`, `/projects/{id}`, `/project-departments/{id}`, `/project-kras/{id}`, `/project-kpas/{id}`, `/project-kpa-employees/{id}`, `/project-kpa-tasks/{id}`, `/users/{id}`.
 
-## 5. Check every role
+## 5. Add update and delete everywhere
+
+### Who may do what
+
+| | Employee | Manager | Admins |
+|---|---|---|---|
+| Own name and phone | Yes | Yes | Yes |
+| Own designation, department, email, joining date | No | No | Yes (email can't be changed) |
+| Status of own tasks | Yes | Yes | Yes |
+| Department, its employees, KRAs, KPAs, assignments, tasks | No | **Own department only** | All |
+| Projects, project departments, designations, users | No | No | All |
+| Permanent delete | No | No | All |
+
+Projects and designations are shared by several departments, so managers can't change them. Hide what a role can't do; the backend answers 403 anyway.
+
+### Edit your own profile
+
+`PATCH /employees/me`, every field optional:
+
+```json
+{ "firstName": "Asha", "lastName": "Rao", "phone": "+919876543210" }
+```
+
+Phone: 7 to 15 digits, optional leading `+`, no spaces; `""` clears it. `lastName` may be `""`. Show email, code, department and designation as read-only.
+
+### Update
+
+Use `PATCH .../update/{id}` and **send only the changed fields**. A missing or `null` field stays as it is.
+
+| API | Fields |
+|---|---|
+| `/departments/update/{id}` | `departmentName`, `description` |
+| `/designations/update/{id}` | `designationName`, `description` |
+| `/department-designations/update/{id}` | `departmentId`, `designationId` (only while no employee uses the link) |
+| `/employees/update/{id}` | `firstName`, `lastName`, `phone`, `joiningDate`, `departmentDesignationIds` |
+| `/users/update/{id}` | `roleIds`, `enabled` |
+| `/projects/update/{id}` | `projectName`, `description`, `startDate`, `endDate` |
+| `/project-departments/update/{id}` | `projectId`, `departmentId` (only while it has no KRAs) |
+| `/project-kras/update/{id}` | `kraName`, `description`, `projectId`, `departmentId` |
+| `/project-kpas/update/{id}` | `kpaName`, `description` |
+| `/project-kpa-employees/update/{id}` | `projectKpaId`, `employeeId` (only while it has no tasks) |
+| `/project-kpa-tasks/update/{id}` | `taskName`, `description`, `status` (employees: `status` only) |
+
+`departmentDesignationIds` replaces the whole list, and all ids must belong to one department.
+
+### Delete
+
+There are two different actions. Offer both, and make **Deactivate** the normal one.
+
+| | Deactivate | Delete |
+|---|---|---|
+| API | `PATCH .../deactivate/{id}` | `DELETE .../delete/{id}` |
+| Effect | Hidden, can be activated again | Removed from the database for good |
+| Tasks, KRAs, KPAs, assignments | Admins, Manager | Admins |
+| Everything else | Admins | Admins |
+
+`DELETE` works on all 11 modules: `departments`, `designations`, `department-designations`, `employees`, `users`, `projects`, `project-departments`, `project-kras`, `project-kpas`, `project-kpa-employees`, `project-kpa-tasks`.
+
+- Always ask for confirmation: "This can't be undone."
+- Success is **204 with no body**, so don't parse JSON. Then reload the list.
+- **409** means something still uses the record. Show `message`; it says what:
+
+```json
+{
+  "status": 409,
+  "errorCode": "GEN-003",
+  "message": "KRA cannot be deleted because it is still in use (KPAs: 3). Move or delete these records first; inactive ones count too."
+}
+```
+
+Delete from the bottom up:
+
+- Task → assignment → KPA → KRA → project department → project
+- User account and assignments → employee
+- Employees → department designation → designation or department
+
+Deleting a user also blocks their login. The Keycloak account and the employee stay, and "Sync users" creates the user again. Nobody can delete their own user account.
+
+```js
+async function remove(path, id) {
+  const res = await fetch(`${API_URL}/${path}/delete/${id}`, {
+    method: "DELETE",
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (res.status === 204) return;
+  const error = await res.json().catch(() => null);
+  throw new Error(error?.message ?? "Delete failed. Please try again.");
+}
+```
+
+## 6. Check every role
 
 | Screen | Employee | Manager           | Admins |
 |---|---|-------------------|---|
@@ -234,6 +345,8 @@ Use these for detail pages and deep links instead of searching a loaded list: `G
 | Assignments and progress | Only their own | Their department  | All |
 | Tasks | Only their own | Their department  | All |
 | Create, edit, assign | Can create own tasks and change their status | Their department  | All |
+| Own name and phone | Yes | Yes | Yes |
+| Delete permanently | No | No | All |
 
 The backend applies these rules. Don't filter by role in the UI; show what the API returns.
 
@@ -246,4 +359,7 @@ The backend applies these rules. Don't filter by role in the UI; show what the A
 - [ ] A manager can't edit a KRA's department; an admin can
 - [ ] An employee sees all department KRAs but only their own KPAs
 - [ ] Nothing calls `/users/create` or `/keycloak/import-users`
-- [ ] Every API in step 4 is reachable from a screen
+- [ ] Every API in the [checklist](./api-checklist.md) is ticked or has a reason
+- [ ] An employee can edit their own name and phone, and sees no other edit or delete buttons
+- [ ] A manager can edit their own department and its employees, and gets no edit buttons for others
+- [ ] Every delete asks for confirmation, and a 409 shows the backend's message

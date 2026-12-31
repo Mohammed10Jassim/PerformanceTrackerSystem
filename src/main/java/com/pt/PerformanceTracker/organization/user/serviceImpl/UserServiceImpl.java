@@ -1,5 +1,11 @@
 package com.pt.PerformanceTracker.organization.user.serviceImpl;
 
+import java.util.Comparator;
+import lombok.extern.slf4j.Slf4j;
+import jakarta.ws.rs.NotFoundException;
+import com.pt.PerformanceTracker.security.service.CustomUserService;
+import com.pt.PerformanceTracker.organization.user.dto.responseDto.UserRoleResponseDto;
+import com.pt.PerformanceTracker.organization.user.dto.requestDto.PatchUserRequestDto;
 import com.pt.PerformanceTracker.common.exception.ResourceNotFoundException;
 import com.pt.PerformanceTracker.common.exception.code.ErrorCode;
 import com.pt.PerformanceTracker.organization.user.dto.requestDto.UpdateUserRequestDto;
@@ -23,12 +29,17 @@ import java.util.stream.Collectors;
 @Service
 @RequiredArgsConstructor
 @Transactional
+@Slf4j
 public class UserServiceImpl implements UserService {
 
     private final UserRepository userRepository;
     private final RoleRepository roleRepository;
     private final UserMapper userMapper;
     private final KeycloakUserService keycloakUserService;
+    private final CustomUserService customUserService;
+
+    // The roles that exist in Keycloak; older role rows in the database cannot be assigned.
+    private static final Set<String> ASSIGNABLE_ROLES = Set.of("ADMIN", "HR_ADMIN", "MANAGER", "EMPLOYEE");
 
     @Override
     @Transactional(readOnly = true)
@@ -127,5 +138,77 @@ public class UserServiceImpl implements UserService {
     private UserEntity findUser(Long userId)
     {
         return userRepository.findById(userId).orElseThrow(() -> new ResourceNotFoundException(ErrorCode.USER_NOT_FOUND, "User", "id", userId));
+    }
+
+    @Override
+    public UserResponseDto patchUser(Long userId, PatchUserRequestDto request)
+    {
+        UserEntity user = findUser(userId);
+
+        if (request.roleIds() != null)
+        {
+            user.setRoles(getRoles(request.roleIds()));
+        }
+
+        if (request.enabled() != null)
+        {
+            user.setEnabled(request.enabled());
+        }
+
+        // As in updateUser: PMS first, so a Keycloak failure rolls it back.
+        UserEntity savedUser = userRepository.saveAndFlush(user);
+
+        if (request.roleIds() != null)
+        {
+            keycloakUserService.updateUserRoles(user.getKeycloakId(), user.getRoles().stream().map(RoleEntity::getName).collect(Collectors.toSet()));
+        }
+
+        if (request.enabled() != null)
+        {
+            keycloakUserService.updateUserEnabled(user.getKeycloakId(), request.enabled());
+        }
+
+        return userMapper.toResponse(savedUser);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<UserRoleResponseDto> getAssignableRoles()
+    {
+        return roleRepository.findAll().stream()
+                .filter(role -> ASSIGNABLE_ROLES.contains(role.getName()))
+                .sorted(Comparator.comparing(RoleEntity::getName))
+                .map(userMapper::toRoleResponse)
+                .toList();
+    }
+
+    /*
+     * Deletes the PMS account and blocks the Keycloak login; otherwise a still valid
+     * admin login would keep its rights. The Keycloak account itself is kept.
+     */
+    @Override
+    public void deleteUser(Long userId)
+    {
+        UserEntity user = findUser(userId);
+        String keycloakId = user.getKeycloakId();
+
+        if (keycloakId.equals(customUserService.getCurrentKeycloakId()))
+        {
+            throw new IllegalArgumentException("You cannot delete your own user account");
+        }
+
+        userRepository.delete(user);
+        userRepository.flush();
+
+        try
+        {
+            keycloakUserService.updateUserEnabled(keycloakId, false);
+        }
+        catch (NotFoundException exception)
+        {
+            log.warn("User {} had no Keycloak account to disable", userId);
+        }
+
+        log.info("User account permanently deleted. Id: {}", userId);
     }
 }

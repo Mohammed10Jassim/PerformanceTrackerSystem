@@ -22,6 +22,7 @@ public final class ApiMessages {
     public static final String DESIGNATION_ACTIVATED = "Designation activated successfully.";
     public static final String DESIGNATION_DEACTIVATED = "Designation deactivated successfully.";
     public static final String DEPARTMENT_DESIGNATION_CREATED = "Department designation mapping created successfully.";
+    public static final String DEPARTMENT_DESIGNATION_UPDATED = "Department designation mapping updated successfully.";
     public static final String DEPARTMENT_DESIGNATION_FETCHED = "Department designation mapping fetched successfully.";
     public static final String DEPARTMENT_DESIGNATION_ACTIVATED = "Department designation mapping activated successfully.";
     public static final String DEPARTMENT_DESIGNATION_DEACTIVATED = "Department designation mapping deactivated successfully.";

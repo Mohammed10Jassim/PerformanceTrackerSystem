@@ -1,5 +1,7 @@
 package com.pt.PerformanceTracker.performance.kpa.repository;
 
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import com.pt.PerformanceTracker.performance.kpa.entity.ProjectKpaEntity;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -19,4 +21,7 @@ public interface ProjectKpaRepository extends JpaRepository<ProjectKpaEntity, Lo
     @Override
     @EntityGraph(attributePaths = {"projectKra.projectDepartment.project", "projectKra.projectDepartment.department"})
     Page<ProjectKpaEntity> findAll(Specification<ProjectKpaEntity> specification, Pageable pageable);
+
+    @Query("select count(a) from ProjectKpaEmployeeEntity a where a.projectKpa.id = :id")
+    long countAssignments(@Param("id") Long id);
 }

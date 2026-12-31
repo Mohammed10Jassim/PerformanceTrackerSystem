@@ -1,5 +1,7 @@
 package com.pt.PerformanceTracker.organization.projects.serviceImpl;
 
+import java.util.Map;
+import com.pt.PerformanceTracker.common.util.DeletionGuard;
 import com.pt.PerformanceTracker.organization.projects.dto.ProjectCreateRequest;
 import com.pt.PerformanceTracker.organization.projects.dto.ProjectResponse;
 import com.pt.PerformanceTracker.organization.projects.dto.ProjectUpdateRequest;
@@ -541,5 +543,16 @@ public class ProjectServiceImpl implements ProjectService {
                             + " to "
                             + newStatus);
         }
+    }
+
+    @Override
+    public void deleteProject(Long projectId) {
+
+        ProjectEntity project = findProjectById(projectId);
+
+        DeletionGuard.requireUnused("Project", Map.of("departments", projectRepository.countDepartmentLinks(projectId)));
+
+        projectRepository.delete(project);
+        projectRepository.flush();
     }
 }

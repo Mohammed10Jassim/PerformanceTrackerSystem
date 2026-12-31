@@ -1,5 +1,7 @@
 package com.pt.PerformanceTracker.performance.kpa.controller;
 
+import org.springdoc.core.annotations.ParameterObject;
+import io.swagger.v3.oas.annotations.Operation;
 import com.pt.PerformanceTracker.performance.kpa.dto.ProjectKpaCreateRequest;
 import com.pt.PerformanceTracker.performance.kpa.dto.ProjectKpaResponse;
 import com.pt.PerformanceTracker.performance.kpa.dto.ProjectKpaUpdateRequest;
@@ -39,7 +41,7 @@ public class ProjectKpaController
 
     @PreAuthorize("hasAnyRole('ADMIN', 'HR_ADMIN', 'MANAGER', 'EMPLOYEE')")
     @GetMapping
-    public ResponseEntity<Page<ProjectKpaResponse>> getProjectKpas(@RequestParam(required = false) Long projectKraId, @RequestParam(required = false) Long projectId, @RequestParam(required = false) Long departmentId, @RequestParam(required = false) Long employeeId, @RequestParam(required = false) String search, @RequestParam(defaultValue = "false") boolean activeOnly, Pageable pageable)
+    public ResponseEntity<Page<ProjectKpaResponse>> getProjectKpas(@RequestParam(required = false) Long projectKraId, @RequestParam(required = false) Long projectId, @RequestParam(required = false) Long departmentId, @RequestParam(required = false) Long employeeId, @RequestParam(required = false) String search, @RequestParam(defaultValue = "false") boolean activeOnly, @ParameterObject Pageable pageable)
     {
         return ResponseEntity.ok(projectKpaService.getProjectKpas(projectKraId, projectId, departmentId, employeeId, search, activeOnly, pageable));
     }
@@ -67,5 +69,14 @@ public class ProjectKpaController
     public void deactivateProjectKpa(@PathVariable Long projectKpaId)
     {
         projectKpaService.deactivateProjectKpa(projectKpaId);
+    }
+
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_ADMIN')")
+    @Operation(summary = "Permanently delete a KPA", description = "Removes the row from the database. Returns 409 while other records still use it.")
+    @DeleteMapping("/delete/{id}")
+    public ResponseEntity<Void> delete(@PathVariable Long id)
+    {
+        projectKpaService.deleteProjectKpa(id);
+        return ResponseEntity.noContent().build();
     }
 }

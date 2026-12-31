@@ -1,5 +1,6 @@
 package com.pt.PerformanceTracker.performance.kpaEmployee.service;
 
+import com.pt.PerformanceTracker.performance.kpaEmployee.dto.ProjectKpaEmployeeUpdateRequest;
 import com.pt.PerformanceTracker.performance.kpaEmployee.dto.ProjectKpaEmployeeCreateRequest;
 import com.pt.PerformanceTracker.performance.kpaEmployee.dto.ProjectKpaEmployeeResponse;
 import org.springframework.data.domain.Page;
@@ -18,4 +19,8 @@ public interface ProjectKpaEmployeeService
     void activate(Long id);
 
     void deactivate(Long id);
+
+    ProjectKpaEmployeeResponse update(Long id, ProjectKpaEmployeeUpdateRequest request);
+
+    void delete(Long id);
 }

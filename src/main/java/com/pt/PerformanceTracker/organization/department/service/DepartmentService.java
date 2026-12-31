@@ -1,5 +1,6 @@
 package com.pt.PerformanceTracker.organization.department.service;
 
+import com.pt.PerformanceTracker.organization.department.dto.requestDto.PatchDepartmentRequestDto;
 import com.pt.PerformanceTracker.organization.department.dto.requestDto.CreateDepartmentRequestDto;
 import com.pt.PerformanceTracker.organization.department.dto.requestDto.UpdateDepartmentRequestDto;
 import com.pt.PerformanceTracker.organization.department.dto.responseDto.DepartmentResponseDto;
@@ -19,4 +20,8 @@ public interface DepartmentService {
     DepartmentResponseDto activateDepartment(Long departmentId);
 
     DepartmentResponseDto deactivateDepartment(Long departmentId);
+
+    DepartmentResponseDto patchDepartment(Long departmentId, PatchDepartmentRequestDto request);
+
+    void deleteDepartment(Long departmentId);
 }

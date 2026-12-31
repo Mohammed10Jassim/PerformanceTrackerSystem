@@ -1,6 +1,8 @@
 package com.pt.PerformanceTracker.performance.kra.serviceImpl;
 
 
+import java.util.Map;
+import com.pt.PerformanceTracker.common.util.DeletionGuard;
 import com.pt.PerformanceTracker.organization.projects.dto.ProjectDepartmentCreateRequest;
 import com.pt.PerformanceTracker.organization.projects.entity.ProjectDepartmentEntity;
 import com.pt.PerformanceTracker.organization.projects.repository.ProjectDepartmentRepository;
@@ -635,5 +637,17 @@ public class ProjectKraServiceImpl implements ProjectKraService {
                 });
 
         return departmentIds;
+    }
+
+    @Override
+    public void deleteKra(Long kraId) {
+
+        ProjectKraEntity kra = projectKraRepository.findById(kraId)
+                .orElseThrow(() -> new IllegalArgumentException("Project KRA not found with id: " + kraId));
+
+        DeletionGuard.requireUnused("KRA", Map.of("KPAs", projectKraRepository.countKpas(kraId)));
+
+        projectKraRepository.delete(kra);
+        projectKraRepository.flush();
     }
 }

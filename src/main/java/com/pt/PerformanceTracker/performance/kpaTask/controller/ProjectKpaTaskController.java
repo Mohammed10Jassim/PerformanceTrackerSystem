@@ -1,5 +1,7 @@
 package com.pt.PerformanceTracker.performance.kpaTask.controller;
 
+import org.springdoc.core.annotations.ParameterObject;
+import io.swagger.v3.oas.annotations.Operation;
 import com.pt.PerformanceTracker.performance.kpaTask.dto.ProjectKpaTaskCreateRequest;
 import com.pt.PerformanceTracker.performance.kpaTask.dto.ProjectKpaTaskResponse;
 import com.pt.PerformanceTracker.performance.kpaTask.dto.ProjectKpaTaskUpdateRequest;
@@ -42,7 +44,7 @@ public class ProjectKpaTaskController
 
     @PreAuthorize("hasAnyRole('ADMIN', 'HR_ADMIN', 'MANAGER', 'EMPLOYEE')")
     @GetMapping
-    public ResponseEntity<Page<ProjectKpaTaskResponse>> getTasks(@RequestParam(required = false) Long assignmentId, @RequestParam(required = false) Long employeeId, @RequestParam(required = false) Long projectId, @RequestParam(required = false) Long departmentId, @RequestParam(required = false) TaskStatus status, @RequestParam(required = false) String search, @RequestParam(defaultValue = "false") boolean activeOnly, Pageable pageable)
+    public ResponseEntity<Page<ProjectKpaTaskResponse>> getTasks(@RequestParam(required = false) Long assignmentId, @RequestParam(required = false) Long employeeId, @RequestParam(required = false) Long projectId, @RequestParam(required = false) Long departmentId, @RequestParam(required = false) TaskStatus status, @RequestParam(required = false) String search, @RequestParam(defaultValue = "false") boolean activeOnly, @ParameterObject Pageable pageable)
     {
         return ResponseEntity.ok(projectKpaTaskService.getTasks(assignmentId, employeeId, projectId, departmentId, status, search, activeOnly, pageable));
     }
@@ -70,6 +72,15 @@ public class ProjectKpaTaskController
     public ResponseEntity<Void> deactivateTask(@PathVariable Long taskId)
     {
         projectKpaTaskService.deactivateTask(taskId);
+        return ResponseEntity.noContent().build();
+    }
+
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_ADMIN')")
+    @Operation(summary = "Permanently delete a task", description = "Removes the row from the database and recalculates the completion percentage.")
+    @DeleteMapping("/delete/{id}")
+    public ResponseEntity<Void> delete(@PathVariable Long id)
+    {
+        projectKpaTaskService.deleteTask(id);
         return ResponseEntity.noContent().build();
     }
 }

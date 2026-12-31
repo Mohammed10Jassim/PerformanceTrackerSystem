@@ -1,5 +1,10 @@
 package com.pt.PerformanceTracker.common.exception.handler;
 
+import org.springframework.web.HttpMediaTypeNotAcceptableException;
+import org.springframework.data.core.PropertyReferenceException;
+import org.springframework.dao.OptimisticLockingFailureException;
+import jakarta.ws.rs.WebApplicationException;
+import jakarta.ws.rs.ProcessingException;
 import com.pt.PerformanceTracker.common.exception.BaseException;
 import com.pt.PerformanceTracker.common.exception.code.ErrorCode;
 import com.pt.PerformanceTracker.common.exception.response.ErrorResponse;
@@ -149,6 +154,39 @@ public class GlobalExceptionHandler {
         log.warn("Data integrity violation on {} {}: {}", request.getMethod(), request.getRequestURI(), ex.getMostSpecificCause().getMessage());
 
         return buildGenericResponse(HttpStatus.CONFLICT, ErrorCode.BAD_REQUEST, "The request conflicts with existing data or is missing a required value.", request);
+    }
+
+
+    /* The row was changed or deleted by someone else while this request was running. */
+    @ExceptionHandler(OptimisticLockingFailureException.class)
+    public ResponseEntity<ErrorResponse> handleConcurrentChange(OptimisticLockingFailureException ex, HttpServletRequest request)
+    {
+        return buildGenericResponse(HttpStatus.CONFLICT, ErrorCode.BAD_REQUEST, "The record was changed or deleted by someone else. Reload and try again.", request);
+    }
+
+
+    /* ?sort= with a field that does not exist. */
+    @ExceptionHandler(PropertyReferenceException.class)
+    public ResponseEntity<ErrorResponse> handleUnknownSortField(PropertyReferenceException ex, HttpServletRequest request)
+    {
+        return buildGenericResponse(HttpStatus.BAD_REQUEST, ErrorCode.BAD_REQUEST, "Unknown sort field : " + ex.getPropertyName(), request);
+    }
+
+
+    /* The transaction is rolled back, so PMS keeps its previous data when Keycloak fails. */
+    @ExceptionHandler({WebApplicationException.class, ProcessingException.class})
+    public ResponseEntity<ErrorResponse> handleLoginServerError(RuntimeException ex, HttpServletRequest request)
+    {
+        log.error("Keycloak call failed on {} {}", request.getMethod(), request.getRequestURI(), ex);
+
+        return buildGenericResponse(HttpStatus.BAD_GATEWAY, ErrorCode.LOGIN_SERVER_ERROR, "The login server (Keycloak) could not complete the request. The change was not saved; please try again.", request);
+    }
+
+
+    @ExceptionHandler(HttpMediaTypeNotAcceptableException.class)
+    public ResponseEntity<ErrorResponse> handleNotAcceptable(HttpMediaTypeNotAcceptableException ex, HttpServletRequest request)
+    {
+        return buildGenericResponse(HttpStatus.NOT_ACCEPTABLE, ErrorCode.BAD_REQUEST, "Only application/json responses are supported.", request);
     }
 
 
@@ -319,7 +357,8 @@ public class GlobalExceptionHandler {
                  KRA_ALREADY_EXISTS,
                  KPA_ALREADY_EXISTS,
                  KPI_ALREADY_EXISTS,
-                 PERFORMANCE_TEMPLATE_ALREADY_EXISTS -> HttpStatus.CONFLICT;
+                 PERFORMANCE_TEMPLATE_ALREADY_EXISTS,
+                 RESOURCE_IN_USE -> HttpStatus.CONFLICT;
 
             case DEPARTMENT_ALREADY_ACTIVE,
                  DEPARTMENT_ALREADY_INACTIVE,

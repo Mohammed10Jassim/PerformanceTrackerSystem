@@ -1,5 +1,7 @@
 package com.pt.PerformanceTracker.organization.projects.controller;
 
+import org.springdoc.core.annotations.ParameterObject;
+import io.swagger.v3.oas.annotations.Operation;
 import com.pt.PerformanceTracker.organization.projects.dto.ProjectCreateRequest;
 import com.pt.PerformanceTracker.organization.projects.dto.ProjectResponse;
 import com.pt.PerformanceTracker.organization.projects.dto.ProjectUpdateRequest;
@@ -41,7 +43,7 @@ public class ProjectController {
 
     @PreAuthorize("hasAnyRole('ADMIN', 'HR_ADMIN', 'MANAGER', 'EMPLOYEE')")
     @GetMapping
-    public ResponseEntity<Page<ProjectResponse>> getProjects(@RequestParam(required = false) ProjectStatus status, @RequestParam(required = false) String search, @RequestParam(defaultValue = "false") boolean activeOnly, Pageable pageable)
+    public ResponseEntity<Page<ProjectResponse>> getProjects(@RequestParam(required = false) ProjectStatus status, @RequestParam(required = false) String search, @RequestParam(defaultValue = "false") boolean activeOnly, @ParameterObject Pageable pageable)
     {
 
         return ResponseEntity.ok(projectService.getProjects(status, search, activeOnly, pageable));
@@ -84,6 +86,15 @@ public class ProjectController {
     public ResponseEntity<Void> deactivateProject(@PathVariable Long projectId)
     {
         projectService.deactivateProject(projectId);
+        return ResponseEntity.noContent().build();
+    }
+
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_ADMIN')")
+    @Operation(summary = "Permanently delete a project", description = "Removes the row from the database. Returns 409 while other records still use it.")
+    @DeleteMapping("/delete/{id}")
+    public ResponseEntity<Void> delete(@PathVariable Long id)
+    {
+        projectService.deleteProject(id);
         return ResponseEntity.noContent().build();
     }
 }

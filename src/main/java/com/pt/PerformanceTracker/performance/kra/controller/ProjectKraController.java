@@ -1,5 +1,7 @@
 package com.pt.PerformanceTracker.performance.kra.controller;
 
+import org.springdoc.core.annotations.ParameterObject;
+import io.swagger.v3.oas.annotations.Operation;
 import com.pt.PerformanceTracker.performance.kra.dto.ProjectKraCreateRequest;
 import com.pt.PerformanceTracker.performance.kra.dto.ProjectKraResponse;
 import com.pt.PerformanceTracker.performance.kra.dto.ProjectKraUpdateRequest;
@@ -38,7 +40,7 @@ public class ProjectKraController {
 
     @PreAuthorize("hasAnyRole('ADMIN', 'HR_ADMIN', 'MANAGER', 'EMPLOYEE')")
     @GetMapping
-    public ResponseEntity<Page<ProjectKraResponse>> getProjectKras(@RequestParam(required = false) Long projectDepartmentId, @RequestParam(required = false) Long projectId, @RequestParam(required = false) Long departmentId, @RequestParam(required = false) Long employeeId, @RequestParam(required = false) String search, @RequestParam(defaultValue = "false") boolean activeOnly, Pageable pageable)
+    public ResponseEntity<Page<ProjectKraResponse>> getProjectKras(@RequestParam(required = false) Long projectDepartmentId, @RequestParam(required = false) Long projectId, @RequestParam(required = false) Long departmentId, @RequestParam(required = false) Long employeeId, @RequestParam(required = false) String search, @RequestParam(defaultValue = "false") boolean activeOnly, @ParameterObject Pageable pageable)
     {
         return ResponseEntity.ok(projectKraService.getProjectKras(projectDepartmentId, projectId, departmentId, employeeId, search, activeOnly, pageable));
     }
@@ -65,6 +67,15 @@ public class ProjectKraController {
     public ResponseEntity<Void> deactivateKra(@PathVariable Long kraId)
     {
         projectKraService.deactivateKra(kraId);
+        return ResponseEntity.noContent().build();
+    }
+
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_ADMIN')")
+    @Operation(summary = "Permanently delete a KRA", description = "Removes the row from the database. Returns 409 while other records still use it.")
+    @DeleteMapping("/delete/{id}")
+    public ResponseEntity<Void> delete(@PathVariable Long id)
+    {
+        projectKraService.deleteKra(id);
         return ResponseEntity.noContent().build();
     }
 }

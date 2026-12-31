@@ -1,5 +1,7 @@
 package com.pt.PerformanceTracker.performance.kpa.serviceImpl;
 
+import java.util.Map;
+import com.pt.PerformanceTracker.common.util.DeletionGuard;
 import com.pt.PerformanceTracker.organization.user.entity.UserEntity;
 import com.pt.PerformanceTracker.performance.kpa.dto.ProjectKpaCreateRequest;
 import com.pt.PerformanceTracker.performance.kpa.dto.ProjectKpaResponse;
@@ -448,5 +450,16 @@ public class ProjectKpaServiceImpl implements ProjectKpaService {
                         new IllegalArgumentException(
                                 "Project KPA not found with id: "
                                         + projectKpaId));
+    }
+
+    @Override
+    public void deleteProjectKpa(Long projectKpaId) {
+
+        ProjectKpaEntity projectKpa = getProjectKpaEntity(projectKpaId);
+
+        DeletionGuard.requireUnused("KPA", Map.of("employee assignments", projectKpaRepository.countAssignments(projectKpaId)));
+
+        projectKpaRepository.delete(projectKpa);
+        projectKpaRepository.flush();
     }
 }

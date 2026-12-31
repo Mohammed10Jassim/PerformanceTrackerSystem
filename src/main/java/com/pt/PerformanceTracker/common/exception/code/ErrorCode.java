@@ -103,7 +103,9 @@ public enum ErrorCode {
      * ==========================
      */
     BAD_REQUEST("GEN-001", "Bad Request."),
-    INTERNAL_SERVER_ERROR("GEN-002", "Internal Server Error.");
+    INTERNAL_SERVER_ERROR("GEN-002", "Internal Server Error."),
+    RESOURCE_IN_USE("GEN-003", "The record is still in use."),
+    LOGIN_SERVER_ERROR("KEYCLOAK-001", "The login server (Keycloak) could not complete the request.");
 
 
     private final String code;

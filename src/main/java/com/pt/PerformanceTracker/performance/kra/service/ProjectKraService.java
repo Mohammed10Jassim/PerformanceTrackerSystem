@@ -21,4 +21,6 @@ public interface ProjectKraService {
     void activateKra(Long kraId);
 
     void deactivateKra(Long kraId);
+
+    void deleteKra(Long kraId);
 }

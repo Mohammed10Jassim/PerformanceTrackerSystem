@@ -32,6 +32,9 @@ public class AccessScopeServiceImpl implements AccessScopeService{
     public boolean isHrAdmin(UserEntity user) {return hasVerifiedRole("HR_ADMIN");}
 
     @Override
+    public boolean isAdminOrHrAdmin() {return hasVerifiedRole("ADMIN") || hasVerifiedRole("HR_ADMIN");}
+
+    @Override
     public boolean hasManagementRole(UserEntity user) {
         // Only MANAGER exists as a performance-tracker client role in Keycloak and in the
         // @PreAuthorize lists. PROJECT_MANAGER / PROJECT_LEAD were never defined anywhere.
