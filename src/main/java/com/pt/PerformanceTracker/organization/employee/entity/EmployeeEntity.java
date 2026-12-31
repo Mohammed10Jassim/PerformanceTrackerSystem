@@ -6,6 +6,7 @@ import jakarta.persistence.*;
 import lombok.*;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.HashSet;
 import java.util.Set;
 
@@ -69,6 +70,14 @@ public class EmployeeEntity extends BaseEntity {
 
     @Column(name = "joining_date")
     private LocalDate joiningDate;
+
+    /*
+     * When the photo last changed; null without a photo. Lists read it instead of the photo table.
+     * Not updatable: only EmployeeRepository.setPhotoUpdatedAt writes it, so saving an employee
+     * at the same moment cannot put an old value back.
+     */
+    @Column(name = "photo_updated_at", insertable = false, updatable = false)
+    private LocalDateTime photoUpdatedAt;
 
     @ManyToMany(fetch = FetchType.LAZY)
     @JoinTable(name = "employee_department_designations",

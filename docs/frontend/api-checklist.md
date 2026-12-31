@@ -1,6 +1,6 @@
 # API checklist
 
-All 94 backend APIs. Tick each one once the UI uses it, or note why it isn't needed.
+All 99 backend APIs. Tick each one once the UI uses it, or note why it isn't needed.
 
 - Request and response fields: Swagger (see the [integration guide](./README.md#swagger)).
 - "Admins" means `ADMIN` and `HR_ADMIN`. "Manager" always means their **own department** only. "All" lists return only what the role may see.
@@ -58,6 +58,11 @@ All 94 backend APIs. Tick each one once the UI uses it, or note why it isn't nee
 | [ ] | `PATCH /employees/me` | All |
 | [ ] | `PATCH /employees/me/phone` | All |
 | [ ] | `PATCH /employees/update/{employeeId}` | Admins, Manager |
+| [ ] | `GET /employees/{employeeId}/photo` | All |
+| [ ] | `PUT /employees/{employeeId}/photo` | Admins, Manager |
+| [ ] | `DELETE /employees/{employeeId}/photo` | Admins, Manager |
+| [ ] | `PUT /employees/me/photo` | All |
+| [ ] | `DELETE /employees/me/photo` | All |
 | [ ] | `DELETE /employees/delete/{id}` | Admins |
 
 ## Users

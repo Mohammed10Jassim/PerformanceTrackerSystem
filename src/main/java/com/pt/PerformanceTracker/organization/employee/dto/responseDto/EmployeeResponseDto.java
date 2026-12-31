@@ -5,6 +5,7 @@ import lombok.Getter;
 import lombok.Setter;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.Set;
 
 @Getter
@@ -23,4 +24,6 @@ public class EmployeeResponseDto
     private EmployeeDepartmentResponseDto department;
     private Set<EmployeeDesignationResponseDto> designations;
     private Boolean active;
+    private Boolean hasPhoto;
+    private LocalDateTime photoUpdatedAt;
 }

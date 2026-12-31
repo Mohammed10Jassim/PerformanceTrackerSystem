@@ -103,12 +103,15 @@ These rules replace anything different in the table above.
 | Action | EMPLOYEE | MANAGER | ADMIN, HR_ADMIN |
 |---|---|---|---|
 | `PATCH /employees/me` (first name, last name, phone) | own record | own record | own record |
+| `PUT` / `DELETE /employees/me/photo` | own record | own record | own record |
+| `PUT` / `DELETE /employees/{employeeId}/photo` | no | own department | all |
+| `GET /employees/{employeeId}/photo` | same rule as `GET /employees/{employeeId}` | same rule | all |
 | `PATCH` / `PUT` `/update/{id}` on departments, employees, department-designations, KRAs, KPAs, assignments, tasks | own task status only | own department | all |
 | `PATCH /update/{id}` on projects, project-departments, designations, users | no | no | all |
 | `DELETE /delete/{id}` on every module | no | no | all |
 
 - Managers cannot move an employee into another department, or change their own designation or joining date.
-- `DELETE` removes the row. It is refused with **409 / `GEN-003`** while other rows depend on it (`DeletionGuard`); nothing cascades.
+- `DELETE` removes the row. It is refused with **409 / `GEN-003`** while other rows depend on it (`DeletionGuard`); nothing cascades, except an employee's photo, which is deleted with the employee.
 - Links (department-designation, project-department, assignment) can only be changed while nothing uses them.
 - Deleting a user also disables their Keycloak login, because the roles in a valid token would keep working. The Keycloak account is kept.
 - Every endpoint's roles are shown in Swagger, read from `@PreAuthorize`.

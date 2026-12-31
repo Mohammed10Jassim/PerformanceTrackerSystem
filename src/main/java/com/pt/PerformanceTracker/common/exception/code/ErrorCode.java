@@ -50,6 +50,7 @@ public enum ErrorCode {
     EMPLOYEE_EMAIL_ALREADY_EXISTS("EMP-004", "Employee email already exists."),
     EMPLOYEE_ALREADY_ACTIVE("EMP-005", "Employee is already active."),
     EMPLOYEE_ALREADY_INACTIVE("EMP-006", "Employee is inactive."),
+    EMPLOYEE_PHOTO_NOT_FOUND("EMP-007", "Employee has no photo."),
 
     /*
      * ==========================

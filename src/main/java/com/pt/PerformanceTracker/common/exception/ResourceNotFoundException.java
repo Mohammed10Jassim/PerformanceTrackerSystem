@@ -9,4 +9,9 @@ public class ResourceNotFoundException extends BaseException
         super(errorCode, String.format("%s not found with %s : %s", resource, field, value));
     }
 
+    public ResourceNotFoundException(ErrorCode errorCode, String message)
+    {
+        super(errorCode, message);
+    }
+
 }
