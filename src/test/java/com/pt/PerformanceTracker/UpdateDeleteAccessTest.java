@@ -339,6 +339,24 @@ class UpdateDeleteAccessTest
         patchAs("admin", "ADMIN", "/departments/update/" + own.getDepartment().getId(), "{\"departmentName\":\"" + tag + "other\"}").andExpect(status().isConflict());
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"", "   "})
+    void projectAndKpaNamesCannotBeBlank(String blank) throws Exception
+    {
+        String projectUrl = "/projects/update/" + project.getId();
+        String kpaUrl = "/project-kpas/update/" + kpa.getId();
+        patchAs("admin", "ADMIN", projectUrl, "{\"projectName\":\"" + blank + "\"}").andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.validationErrors.projectName").value("Project name cannot be blank."));
+        patchAs("admin", "ADMIN", kpaUrl, "{\"kpaName\":\"" + blank + "\"}").andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.validationErrors.kpaName").value("KPA name cannot be blank."));
+
+        // Leaving the name out still updates the rest and keeps the name.
+        patchAs("admin", "ADMIN", projectUrl, "{\"description\":\"d\"}").andExpect(status().isOk())
+                .andExpect(jsonPath("$.projectName").value(tag + "project")).andExpect(jsonPath("$.description").value("d"));
+        patchAs("admin", "ADMIN", kpaUrl, "{\"kpaName\":\" " + tag + "renamed \"}").andExpect(status().isOk())
+                .andExpect(jsonPath("$.kpaName").value(tag + "renamed"));
+    }
+
     @Test
     void linksCanOnlyChangeWhileUnused() throws Exception
     {
