@@ -10,6 +10,8 @@ import com.pt.PerformanceTracker.organization.employee.entity.EmployeeEntity;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 import org.mapstruct.MappingTarget;
+import org.mapstruct.Named;
+import org.mapstruct.NullValuePropertyMappingStrategy;
 import org.mapstruct.ReportingPolicy;
 
 import java.util.Set;
@@ -19,6 +21,7 @@ import java.util.stream.Collectors;
 public interface EmployeeMapper
 {
 
+    @Mapping(target = "phone", qualifiedByName = "emptyToNull")
     EmployeeEntity toEntity(CreateEmployeeRequestDto request);
 
 
@@ -26,12 +29,20 @@ public interface EmployeeMapper
     @Mapping(target = "employeeCode", ignore = true)
     @Mapping(target = "email", ignore = true)
     @Mapping(target = "departmentDesignations", ignore = true)
+    @Mapping(target = "phone", qualifiedByName = "emptyToNull", nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
     void updateEmployeeFromRequest(UpdateEmployeeRequestDto request, @MappingTarget EmployeeEntity entity);
 
 
     @Mapping(target = "department", expression = "java(mapDepartment(entity))")
     @Mapping(target = "designations", expression = "java(mapDesignations(entity.getDepartmentDesignations()))")
     EmployeeResponseDto toResponse(EmployeeEntity entity);
+
+
+    @Named("emptyToNull")
+    default String emptyToNull(String value)
+    {
+        return value == null || value.isEmpty() ? null : value;
+    }
 
 
     default EmployeeDepartmentResponseDto mapDepartment(EmployeeEntity employee) {

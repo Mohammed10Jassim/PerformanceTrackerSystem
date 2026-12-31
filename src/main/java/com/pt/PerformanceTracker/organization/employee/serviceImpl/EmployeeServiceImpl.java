@@ -9,6 +9,7 @@ import com.pt.PerformanceTracker.organization.departmentDesignation.entity.Depar
 import com.pt.PerformanceTracker.organization.departmentDesignation.repository.DepartmentDesignationRepository;
 import com.pt.PerformanceTracker.organization.employee.dto.requestDto.CreateEmployeeRequestDto;
 import com.pt.PerformanceTracker.organization.employee.dto.requestDto.UpdateEmployeeRequestDto;
+import com.pt.PerformanceTracker.organization.employee.dto.requestDto.UpdatePhoneRequestDto;
 import com.pt.PerformanceTracker.organization.employee.dto.responseDto.EmployeeResponseDto;
 import com.pt.PerformanceTracker.organization.employee.entity.EmployeeEntity;
 import com.pt.PerformanceTracker.organization.employee.mapper.EmployeeMapper;
@@ -209,6 +210,23 @@ public class EmployeeServiceImpl implements EmployeeService
         EmployeeEntity updated = employeeRepository.save(employee);
 
         log.info("Employee updated successfully. Id: {}", employeeId);
+
+        return employeeMapper.toResponse(updated);
+    }
+
+
+
+    @Override
+    public EmployeeResponseDto updateOwnPhone(UpdatePhoneRequestDto request)
+    {
+        // The employee comes from the login, never from the client.
+        EmployeeEntity employee = getEmployeeEntity(customUserService.getCurrentUser().getEmployee().getId());
+
+        employee.setPhone(employeeMapper.emptyToNull(request.getPhone()));
+
+        EmployeeEntity updated = employeeRepository.save(employee);
+
+        log.info("Employee updated their own phone. Id: {}", updated.getId());
 
         return employeeMapper.toResponse(updated);
     }

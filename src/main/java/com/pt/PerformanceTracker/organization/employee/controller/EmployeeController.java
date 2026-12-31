@@ -4,6 +4,7 @@ import com.pt.PerformanceTracker.common.constants.ApiMessages;
 import com.pt.PerformanceTracker.common.response.ApiResponseBuilder;
 import com.pt.PerformanceTracker.organization.employee.dto.requestDto.CreateEmployeeRequestDto;
 import com.pt.PerformanceTracker.organization.employee.dto.requestDto.UpdateEmployeeRequestDto;
+import com.pt.PerformanceTracker.organization.employee.dto.requestDto.UpdatePhoneRequestDto;
 import com.pt.PerformanceTracker.organization.employee.dto.responseDto.EmployeeResponseDto;
 import com.pt.PerformanceTracker.organization.employee.service.EmployeeService;
 import jakarta.validation.Valid;
@@ -49,6 +50,13 @@ public class EmployeeController {
     public ResponseEntity<?> updateEmployee(@PathVariable Long employeeId, @Valid @RequestBody UpdateEmployeeRequestDto request)
     {
         return ResponseEntity.ok(ApiResponseBuilder.success(ApiMessages.EMPLOYEE_UPDATED, employeeService.updateEmployee(employeeId, request)));
+    }
+
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_ADMIN', 'MANAGER', 'EMPLOYEE')")
+    @PatchMapping("/me/phone")
+    public ResponseEntity<?> updateOwnPhone(@Valid @RequestBody UpdatePhoneRequestDto request)
+    {
+        return ResponseEntity.ok(ApiResponseBuilder.success(ApiMessages.EMPLOYEE_PHONE_UPDATED, employeeService.updateOwnPhone(request)));
     }
 
     @PreAuthorize("hasAnyRole('ADMIN', 'HR_ADMIN')")

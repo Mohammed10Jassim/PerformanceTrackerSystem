@@ -64,6 +64,9 @@ public class EmployeeEntity extends BaseEntity {
     @Column(name = "email", nullable = false, length = 150)
     private String email;
 
+    @Column(name = "phone", length = 20)
+    private String phone;
+
     @Column(name = "joining_date")
     private LocalDate joiningDate;
 

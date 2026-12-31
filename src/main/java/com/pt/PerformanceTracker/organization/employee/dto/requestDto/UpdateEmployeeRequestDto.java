@@ -2,6 +2,7 @@ package com.pt.PerformanceTracker.organization.employee.dto.requestDto;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import lombok.Getter;
 import lombok.Setter;
@@ -21,6 +22,10 @@ public class UpdateEmployeeRequestDto
     @NotBlank(message = "Last name is required.")
     @Size(max = 100, message = "Last name cannot exceed 100 characters.")
     private String lastName;
+
+    /* Omitted or null keeps the stored number; an empty string clears it. */
+    @Pattern(regexp = PhoneFormat.REGEX, message = PhoneFormat.MESSAGE)
+    private String phone;
 
     private LocalDate joiningDate;
 
