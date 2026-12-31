@@ -244,7 +244,7 @@ class UpdateDeleteAccessTest
         // From the bottom up; each parent is refused until its children are gone.
         refused(role, "/project-kpa-employees/delete/" + assignment.getId(), "tasks: 1");
         deleted(role, "/project-kpa-tasks/delete/" + task.getId(), ProjectKpaTaskEntity.class, task.getId());
-        refused(role, "/project-kpas/delete/" + kpa.getId(), "employee assignments: 1");
+        refused(role, "/project-kpas/delete/" + kpa.getId(), "assigned employees: 1, tasks: 0");
         refused(role, "/employees/delete/" + employee.getId(), "KPA assignments: 1, user accounts: 1");
         deleted(role, "/project-kpa-employees/delete/" + assignment.getId(), ProjectKpaEmployeeEntity.class, assignment.getId());
         refused(role, "/project-kras/delete/" + kra.getId(), "KPAs: 1");
@@ -282,6 +282,37 @@ class UpdateDeleteAccessTest
         {
             sendAs("admin", "ADMIN", HttpMethod.DELETE, url.replaceAll("\\d+$", "999999999"), null).andExpect(status().isNotFound());
         }
+    }
+
+    @Test
+    void kpaCanBeDeletedOnceEveryoneIsUnassignedAndNoTasksRemain() throws Exception
+    {
+        ProjectKpaEmployeeEntity second = save(ProjectKpaEmployeeEntity.builder()
+                .projectKpa(entityManager.getReference(ProjectKpaEntity.class, kpa.getId()))
+                .employee(entityManager.getReference(EmployeeEntity.class, colleague.getId())).build());
+        String url = "/project-kpas/delete/" + kpa.getId();
+        refused("ADMIN", url, "assigned employees: 2, tasks: 1");
+
+        // One person unassigned, one still assigned: nothing may be removed.
+        patchAs("admin", "ADMIN", "/project-kpa-employees/deactivate/" + assignment.getId(), "{}").andExpect(status().is2xxSuccessful());
+        refused("ADMIN", url, "assigned employees: 1, tasks: 1");
+        patchAs("admin", "ADMIN", "/project-kpa-employees/deactivate/" + second.getId(), "{}").andExpect(status().is2xxSuccessful());
+
+        // Tasks are work history, also when inactive.
+        patchAs("admin", "ADMIN", "/project-kpa-tasks/deactivate/" + task.getId(), "{}");
+        refused("ADMIN", url, "assigned employees: 0, tasks: 1");
+        entityManager.clear();
+        assertThat(entityManager.find(ProjectKpaEmployeeEntity.class, assignment.getId())).isNotNull();
+        assertThat(entityManager.find(ProjectKpaEmployeeEntity.class, second.getId())).isNotNull();
+
+        entityManager.createQuery("delete from ProjectKpaTaskEntity t where t.id = :id").setParameter("id", task.getId()).executeUpdate();
+        deleted("ADMIN", url, ProjectKpaEntity.class, kpa.getId());
+        assertThat(entityManager.find(ProjectKpaEmployeeEntity.class, assignment.getId())).isNull();
+        assertThat(entityManager.find(ProjectKpaEmployeeEntity.class, second.getId())).isNull();
+
+        // Other KPAs and the people are untouched.
+        assertThat(entityManager.find(ProjectKpaEmployeeEntity.class, otherAssignment.getId())).isNotNull();
+        assertThat(entityManager.find(EmployeeEntity.class, employee.getId())).isNotNull();
     }
 
     @Test

@@ -1,7 +1,6 @@
 package com.pt.PerformanceTracker.performance.kpa.serviceImpl;
 
-import java.util.Map;
-import com.pt.PerformanceTracker.common.util.DeletionGuard;
+import com.pt.PerformanceTracker.common.exception.ResourceInUseException;
 import com.pt.PerformanceTracker.organization.user.entity.UserEntity;
 import com.pt.PerformanceTracker.performance.kpa.dto.ProjectKpaCreateRequest;
 import com.pt.PerformanceTracker.performance.kpa.dto.ProjectKpaResponse;
@@ -452,13 +451,22 @@ public class ProjectKpaServiceImpl implements ProjectKpaService {
                                         + projectKpaId));
     }
 
+    /* Unassigning only deactivates the assignment, so the leftover rows go with the KPA. Tasks are work history and block it. */
     @Override
     public void deleteProjectKpa(Long projectKpaId) {
 
         ProjectKpaEntity projectKpa = getProjectKpaEntity(projectKpaId);
 
-        DeletionGuard.requireUnused("KPA", Map.of("employee assignments", projectKpaRepository.countAssignments(projectKpaId)));
+        long assigned = projectKpaRepository.countActiveAssignments(projectKpaId);
+        long tasks = projectKpaRepository.countTasks(projectKpaId);
 
+        if (assigned > 0 || tasks > 0) {
+            throw new ResourceInUseException("KPA cannot be deleted because it is still in use (assigned employees: "
+                    + assigned + ", tasks: " + tasks + "). Unassign the employees and delete the tasks first; "
+                    + "inactive tasks count too. To keep the tasks, deactivate the KPA instead.");
+        }
+
+        projectKpaRepository.deleteInactiveAssignments(projectKpaId);
         projectKpaRepository.delete(projectKpa);
         projectKpaRepository.flush();
     }

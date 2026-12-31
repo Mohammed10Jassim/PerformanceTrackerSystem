@@ -72,7 +72,7 @@ public class ProjectKpaController
     }
 
     @PreAuthorize("hasAnyRole('ADMIN', 'HR_ADMIN')")
-    @Operation(summary = "Permanently delete a KPA", description = "Removes the row from the database. Returns 409 while other records still use it.")
+    @Operation(summary = "Permanently delete a KPA", description = "Removes the row and its unassigned (inactive) assignments from the database. Returns 409 while employees are assigned or it has tasks.")
     @DeleteMapping("/delete/{id}")
     public ResponseEntity<Void> delete(@PathVariable Long id)
     {
