@@ -9,6 +9,13 @@
 
 The jar is `target/PerformanceTracker-0.0.1-SNAPSHOT.jar`.
 
+**Database changes.** Production uses `ddl-auto=validate`, so the app doesn't start until new columns and
+tables exist. Back up, then run the script for the version before starting it:
+
+| Version | Script |
+|---|---|
+| Employee photos | `scripts/add-employee-photos.sql` |
+
 ## 2. Environment variables
 
 `application.properties` defaults to the `dev` profile. Production **must** set

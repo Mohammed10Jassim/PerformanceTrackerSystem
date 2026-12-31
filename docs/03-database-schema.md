@@ -104,8 +104,23 @@ Join table between `departments` and `designations`.
 | `email` | VARCHAR(150) | NOT NULL | **UK `uk_employee_email`** | **IDX `idx_employee_email`** | must match Keycloak email for sync to work |
 | `phone` | VARCHAR(20) | NULL | — | — | |
 | `joining_date` | DATE | NULL | — | — | `LocalDate` |
+| `photo_updated_at` | TIMESTAMP(6) | NULL | — | — | when the photo last changed; null without a photo. `hasPhoto` comes from it |
 | `*inherited*` | — | — | — | **IDX `idx_employee_active`** on `is_active` | index on `is_active` |
 | **Mapping** | — | — | — | — | `@ManyToMany` via `employee_department_designations` (see below) |
+
+### `employee_photos`
+
+One photo per employee, kept apart so that employee queries never load image bytes. Included in the normal database backup.
+
+| Column | Type | Nullable | PK/FK/UK | Index | Notes |
+|---|------|---------|----------|-------|-------|
+| `id` | BIGINT | NOT NULL | PK | — | identity |
+| `employee_id` | BIGINT | NOT NULL | **UK**, **FK `fk_employee_photo_employee`** → `employees(id)` `ON DELETE CASCADE` | — | deleting the employee removes the photo |
+| `content_type` | VARCHAR(20) | NOT NULL | — | — | detected from the bytes |
+| `data` | BYTEA | NOT NULL | — | — | image without EXIF and other metadata, uploads up to 2 MB |
+| `*inherited*` | — | — | — | — | as above |
+
+Production needs `scripts/add-employee-photos.sql` before the first version with the photo API starts.
 
 ### `employee_department_designations` (join table)
 

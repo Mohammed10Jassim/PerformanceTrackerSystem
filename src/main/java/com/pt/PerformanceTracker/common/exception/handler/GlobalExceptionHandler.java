@@ -6,6 +6,8 @@ import org.springframework.dao.OptimisticLockingFailureException;
 import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.ProcessingException;
 import com.pt.PerformanceTracker.common.exception.BaseException;
+import com.pt.PerformanceTracker.common.exception.InvalidFieldException;
+import com.pt.PerformanceTracker.organization.employee.photo.PhotoMessages;
 import com.pt.PerformanceTracker.common.exception.code.ErrorCode;
 import com.pt.PerformanceTracker.common.exception.response.ErrorResponse;
 import com.pt.PerformanceTracker.common.exception.response.ValidationErrorResponse;
@@ -13,6 +15,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
@@ -26,6 +29,8 @@ import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.MultipartException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.time.LocalDateTime;
@@ -34,6 +39,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 
+/* Errors are always JSON, also for a client that asked only for an image. */
 @RestControllerAdvice
 @Slf4j
 public class GlobalExceptionHandler {
@@ -69,18 +75,40 @@ public class GlobalExceptionHandler {
             validationErrors.put(fieldError.getField(), fieldError.getDefaultMessage());
         }
 
+        return buildValidationResponse(ErrorCode.VALIDATION_FAILED.getDefaultMessage(), validationErrors, request);
+    }
+
+
+    @ExceptionHandler(InvalidFieldException.class)
+    public ResponseEntity<ValidationErrorResponse> handleInvalidField(InvalidFieldException ex, HttpServletRequest request)
+    {
+        return buildValidationResponse(ex.getMessage(), Map.of(ex.getField(), ex.getMessage()), request);
+    }
+
+
+    /* Raised while the upload is read, before the controller runs. Photos are the only uploads. */
+    @ExceptionHandler(MultipartException.class)
+    public ResponseEntity<ValidationErrorResponse> handleUnreadableUpload(MultipartException ex, HttpServletRequest request)
+    {
+        String message = ex instanceof MaxUploadSizeExceededException ? PhotoMessages.TOO_LARGE : PhotoMessages.NO_FILE;
+        return buildValidationResponse(message, Map.of("file", message), request);
+    }
+
+
+    private ResponseEntity<ValidationErrorResponse> buildValidationResponse(String message, Map<String, String> validationErrors, HttpServletRequest request)
+    {
         ValidationErrorResponse response = ValidationErrorResponse.builder()
                         .timestamp(LocalDateTime.now())
                         .status(HttpStatus.BAD_REQUEST.value())
                         .error(HttpStatus.BAD_REQUEST.getReasonPhrase())
                         .errorCode(ErrorCode.VALIDATION_FAILED.getCode())
-                        .message(ErrorCode.VALIDATION_FAILED.getDefaultMessage())
+                        .message(message)
                         .path(request.getRequestURI())
                         .traceId(generateTraceId())
                         .validationErrors(validationErrors)
                         .build();
 
-        return ResponseEntity.badRequest().body(response);
+        return ResponseEntity.badRequest().contentType(MediaType.APPLICATION_JSON).body(response);
     }
 
 
@@ -295,7 +323,7 @@ public class GlobalExceptionHandler {
                 .traceId(traceId)
                 .build();
 
-        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);
+        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).contentType(MediaType.APPLICATION_JSON).body(response);
     }
 
 
@@ -311,7 +339,7 @@ public class GlobalExceptionHandler {
                         .traceId(generateTraceId())
                         .build();
 
-        return ResponseEntity.status(status).body(response);
+        return ResponseEntity.status(status).contentType(MediaType.APPLICATION_JSON).body(response);
     }
 
     private ResponseEntity<ErrorResponse> buildGenericResponse(HttpStatus status, ErrorCode errorCode, String message, HttpServletRequest request)
@@ -326,7 +354,7 @@ public class GlobalExceptionHandler {
                         .traceId(generateTraceId())
                         .build();
 
-        return ResponseEntity.status(status).body(response);
+        return ResponseEntity.status(status).contentType(MediaType.APPLICATION_JSON).body(response);
     }
 
     private HttpStatus resolveHttpStatus(BaseException ex)
@@ -338,6 +366,7 @@ public class GlobalExceptionHandler {
                  DESIGNATION_NOT_FOUND,
                  DEPARTMENT_DESIGNATION_NOT_FOUND,
                  EMPLOYEE_NOT_FOUND,
+                 EMPLOYEE_PHOTO_NOT_FOUND,
                  USER_NOT_FOUND,
                  ROLE_NOT_FOUND,
                  KEYCLOAK_USER_NOT_FOUND,

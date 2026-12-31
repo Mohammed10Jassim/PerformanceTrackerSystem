@@ -35,6 +35,7 @@ public interface EmployeeMapper
 
     @Mapping(target = "department", expression = "java(mapDepartment(entity))")
     @Mapping(target = "designations", expression = "java(mapDesignations(entity.getDepartmentDesignations()))")
+    @Mapping(target = "hasPhoto", expression = "java(entity.getPhotoUpdatedAt() != null)")
     EmployeeResponseDto toResponse(EmployeeEntity entity);
 
 

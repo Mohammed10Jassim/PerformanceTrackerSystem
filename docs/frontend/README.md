@@ -2,6 +2,8 @@
 
 **Start with [FRONTEND_CLAUDE_TASK.md](./FRONTEND_CLAUDE_TASK.md):** the complete, current work order with every API, field and rule. This guide was written for an older frontend build.
 
+**Employee photos:** see [EMPLOYEE_PHOTO_API.md](./EMPLOYEE_PHOTO_API.md).
+
 What to fix and integrate in the Performance Tracker UI, based on the backend APIs and the bundle live on 2026-12-28 (`main.190987dc.js`).
 
 **Order of work**
@@ -236,6 +238,7 @@ Only offer the statuses that `available-statuses` returns; other changes are rej
 | `GET /employees/me` | All | The logged-in user's own record, for the profile page |
 | `PATCH /employees/me` | All, own record only | "Edit profile": see step 5 |
 | `PATCH /employees/me/phone` with `{"phone": "..."}` | All, own record only | Phone only; `PATCH /employees/me` covers this too |
+| `GET /employees/{id}/photo`, `PUT` and `DELETE /employees/{id}/photo` and `/employees/me/photo` | See "Photos" | Employee photos, instead of localStorage |
 | `GET /users/roles` | Admins | Role picker with ids, for `/users/update/{userId}` |
 | `GET /users/employee/{employeeId}` | Admins | Login account on the employee page |
 | `GET /keycloak/users` | Admins | Keycloak accounts list |
@@ -254,7 +257,8 @@ Use these for detail pages and deep links instead of searching a loaded list: `G
 
 | | Employee | Manager | Admins |
 |---|---|---|---|
-| Own name and phone | Yes | Yes | Yes |
+| Own name, phone and photo | Yes | Yes | Yes |
+| Photos of others | No | **Own department only** | All |
 | Own designation, department, email, joining date | No | No | Yes (email can't be changed) |
 | Status of own tasks | Yes | Yes | Yes |
 | Department, its employees, KRAs, KPAs, assignments, tasks | No | **Own department only** | All |
@@ -272,6 +276,21 @@ Projects and designations are shared by several departments, so managers can't c
 ```
 
 Phone: 7 to 15 digits, optional leading `+`, no spaces; `""` clears it. `lastName` may be `""`. Show email, code, department and designation as read-only.
+
+### Photos
+
+| API | Who | Result |
+|---|---|---|
+| `GET /employees/{id}/photo` | Whoever may read the employee | Image bytes, cached for a day; 404 `EMP-007` without a photo |
+| `PUT /employees/me/photo` | All, own record | 200 with the employee |
+| `DELETE /employees/me/photo` | All, own record | 204, also when there is no photo |
+| `PUT /employees/{id}/photo` | Admins, Manager (own department) | 200 with the employee |
+| `DELETE /employees/{id}/photo` | Admins, Manager (own department) | 204, also when there is no photo |
+
+- Every employee has `hasPhoto` and `photoUpdatedAt`. Request a photo only when `hasPhoto` is true, as `.../photo?v={photoUpdatedAt}` (URL-encoded), so a new photo isn't hidden by the cache.
+- The request needs the token, so a plain `<img src>` doesn't work: load it as a blob and use an object URL.
+- Upload `multipart/form-data` with one part named `file`: JPEG, PNG or WebP, at most 2 MB. Let the browser set the `Content-Type` header.
+- A wrong file gives 400 with the same sentence in `message` and `validationErrors.file`; show it as it is.
 
 ### Update
 

@@ -85,13 +85,14 @@ You are working in the **frontend** repository. Goal: the UI supports everything
 | 8 | About 36 `console.log` calls print API data, including employee details, in production | Remove them |
 | 9 | Department, designation, employee and user forms use `PUT` | Use `PATCH` with only the changed fields. `PUT` still works but needs every required field |
 
-### 2.2 APIs the live build doesn't use: 34 of 94
+### 2.2 APIs the live build doesn't use: 39 of 99
 
 | Group | APIs |
 |---|---|
 | Permanent delete (11) | `DELETE /{module}/delete/{id}` for all 11 modules |
 | Partial update (7) | `PATCH /{module}/update/{id}` for departments, designations, department-designations, employees, users, project-departments, project-kpa-employees |
 | Own profile (3) | `GET /employees/me`, `PATCH /employees/me`, `PATCH /employees/me/phone` |
+| Photos (5) | `GET`, `PUT`, `DELETE /employees/{employeeId}/photo`, `PUT`, `DELETE /employees/me/photo` |
 | Lookups (2) | `GET /users/roles`, `GET /enums/project-statuses` |
 | One record (11) | `GET /{module}/{id}` for all 11 modules |
 
@@ -308,6 +309,7 @@ Always show the backend's `message`. Don't replace it with a general text.
 | `DEPT_DESG-001` to `DEPT_DESG-003` | Link: already active, already inactive, already exists |
 | `EMP-001`, `EMP-003`, `EMP-004` | Employee not found, code already used, email already used |
 | `EMP-005`, `EMP-006` | Employee already active, already inactive: reload the record |
+| `EMP-007` | The employee has no photo: show the initials |
 | `USER-001`, `ROLE-001` | User not found, role not found |
 | `KEYCLOAK-001` | Login server failed |
 
@@ -337,6 +339,7 @@ Always show the backend's `message`. Don't replace it with a general text.
 - Edit: `firstName`, `lastName`, `phone`, `joiningDate`, `departmentDesignationIds`. **Code and email can't be changed**: show them read-only.
 - `departmentDesignationIds` **replaces the whole list**, and all ids must belong to **one department**. Load the employee's current links before editing: the response has designation ids, not link ids, so match them with `GET /department-designations?departmentId={employee.department.id}`.
 - Phone: 7 to 15 digits with an optional `+` in front, no spaces or dashes: `^(\+?[0-9]{7,15})?$`. Remove spaces and dashes before sending.
+- Photos: request one only when `hasPhoto` is true, with the token, as a blob from `.../photo?v={photoUpdatedAt}` (URL-encoded). Upload `multipart/form-data` with one part named `file` (JPEG, PNG or WebP, at most 2 MB) and let the browser set `Content-Type`. Own photo through `/employees/me/photo`; photos of others only for Admins and managers of that department.
 - Status changes only through activate/deactivate, never through update.
 - `GET /users/employee/{employeeId}` returns the login account; 404 means there is none yet.
 
@@ -411,7 +414,7 @@ Always show the backend's `message`. Don't replace it with a general text.
 
 ## 8. API reference
 
-All 94 APIs, generated from the backend. Tick each one when the UI uses it, or give a reason in the report.
+All 99 APIs, generated from the backend. Tick each one when the UI uses it, or give a reason in the report.
 
 - **New** = not used by the live frontend build.
 - Roles: Manager always means their **own department**; "All" means every role, and lists return only what the role may see.
@@ -467,6 +470,11 @@ All 94 APIs, generated from the backend. Tick each one when the UI uses it, or g
 | [ ] | `PATCH /employees/me` **New** | All | `UpdateOwnProfileRequestDto` | 200 `Wrapped<EmployeeResponseDto>` |
 | [ ] | `PATCH /employees/me/phone` **New** | All | `UpdatePhoneRequestDto` | 200 `Wrapped<EmployeeResponseDto>` |
 | [ ] | `PATCH /employees/update/{employeeId}` **New** | Admins, Manager | `PatchEmployeeRequestDto` | 200 `Wrapped<EmployeeResponseDto>` |
+| [ ] | `GET /employees/{employeeId}/photo` **New** | All (same rule as the employee) | - | 200 image bytes |
+| [ ] | `PUT /employees/{employeeId}/photo` **New** | Admins, Manager | `FormData` with `file` | 200 `Wrapped<EmployeeResponseDto>` |
+| [ ] | `DELETE /employees/{employeeId}/photo` **New** | Admins, Manager | - | 204 |
+| [ ] | `PUT /employees/me/photo` **New** | All | `FormData` with `file` | 200 `Wrapped<EmployeeResponseDto>` |
+| [ ] | `DELETE /employees/me/photo` **New** | All | - | 204 |
 | [ ] | `PATCH /employees/activate/{employeeId}` | Admins | - | 200 `Wrapped<EmployeeResponseDto>` |
 | [ ] | `PATCH /employees/deactivate/{employeeId}` | Admins | - | 200 `Wrapped<EmployeeResponseDto>` |
 | [ ] | `PUT /employees/update/{employeeId}` (use `PATCH`) | Admins, Manager | `UpdateEmployeeRequestDto` | 200 `Wrapped<EmployeeResponseDto>` |
@@ -798,6 +806,8 @@ interface EmployeeResponseDto {
   department: EmployeeDepartmentResponseDto;
   designations: EmployeeDesignationResponseDto[];
   active: boolean;
+  hasPhoto: boolean;
+  photoUpdatedAt: string | null; // date-time; null without a photo
 }
 
 interface KeycloakUserResponse {
