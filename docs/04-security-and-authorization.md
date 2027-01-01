@@ -113,7 +113,8 @@ These rules replace anything different in the table above.
 - Managers cannot move an employee into another department, or change their own designation or joining date.
 - `DELETE` removes the row. It is refused with **409 / `GEN-003`** while other rows depend on it (`DeletionGuard`); nothing cascades, except an employee's photo, which is deleted with the employee.
 - Links (department-designation, project-department, assignment) can only be changed while nothing uses them.
-- Deleting a user also disables their Keycloak login, because the roles in a valid token would keep working. The Keycloak account is kept.
+- Deleting a user also disables their Keycloak login. The Keycloak account is kept.
+- `DeactivatedAccountFilter` refuses every request (403) of a deactivated or deleted user, even while their token is still valid. Any other login without a PMS user is refused too. The only exception is a new installation: until the first active `ADMIN` or `HR_ADMIN` user exists, these logins pass, so an admin can create employees and run the sync.
 - Every endpoint's roles are shown in Swagger, read from `@PreAuthorize`.
 
 **Notes:**

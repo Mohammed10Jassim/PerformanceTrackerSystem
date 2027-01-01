@@ -25,9 +25,13 @@ public interface UserRepository extends JpaRepository<UserEntity, Long> {
     boolean existsByEmployeeId(Long employeeId);
 
     /*
-     * True when the PMS user linked to this Keycloak account is disabled or its
-     * employee is inactive. Unlinked accounts return false (handled elsewhere).
+     * Whether the PMS user linked to this Keycloak account may use the app: false when the
+     * user is disabled or the employee is inactive, empty when no PMS user is linked.
      */
-    @Query("select count(u) > 0 from UserEntity u where u.keycloakId = :keycloakId and (u.enabled = false or u.employee.active = false)")
-    boolean isDeactivatedByKeycloakId(@Param("keycloakId") String keycloakId);
+    @Query("select case when u.enabled = false or e.active = false then false else true end from UserEntity u left join u.employee e where u.keycloakId = :keycloakId")
+    Optional<Boolean> findAccessByKeycloakId(@Param("keycloakId") String keycloakId);
+
+    /* True once somebody can administer the app with a linked account. */
+    @Query("select count(u) > 0 from UserEntity u join u.roles r join u.employee e where u.enabled = true and e.active = true and r.name in ('ADMIN', 'HR_ADMIN')")
+    boolean existsActiveAdmin();
 }

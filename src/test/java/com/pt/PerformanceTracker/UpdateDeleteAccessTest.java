@@ -14,6 +14,7 @@ import com.pt.PerformanceTracker.performance.kpaTask.entity.TaskStatus;
 import com.pt.PerformanceTracker.performance.kra.entity.ProjectKraEntity;
 import com.pt.PerformanceTracker.security.converter.KeycloakJwtRoleConverter;
 import com.pt.PerformanceTracker.security.keycloak.service.KeycloakUserService;
+import com.pt.PerformanceTracker.security.role.entity.RoleEntity;
 import jakarta.persistence.EntityManager;
 import jakarta.ws.rs.NotFoundException;
 import jakarta.ws.rs.ProcessingException;
@@ -397,6 +398,23 @@ class UpdateDeleteAccessTest
         Long self = entityManager.createQuery("select u.id from UserEntity u where u.keycloakId = :id", Long.class).setParameter("id", tag + "admin").getSingleResult();
         sendAs("admin", "ADMIN", HttpMethod.DELETE, "/users/delete/" + self, null).andExpect(status().isBadRequest());
         verify(keycloakUserService, never()).updateUserEnabled(anyString(), anyBoolean());
+    }
+
+    /** The token of a deleted admin stays valid for some minutes and still carries the ADMIN role. */
+    @Test
+    void deletedAdminLosesAccessAtOnce() throws Exception
+    {
+        RoleEntity adminRole = entityManager.createQuery("select r from RoleEntity r where r.name = 'ADMIN'", RoleEntity.class).getSingleResult();
+        entityManager.createQuery("select u from UserEntity u where u.keycloakId = :id", UserEntity.class).setParameter("id", tag + "admin").getSingleResult().getRoles().add(adminRole);
+
+        getAs("colleague", "ADMIN", "/users").andExpect(status().isOk());
+        sendAs("admin", "ADMIN", HttpMethod.DELETE, "/users/delete/" + userOf(colleague).getId(), null).andExpect(status().isNoContent());
+
+        for (String url : List.of("/users", "/users/roles", "/keycloak/users", "/employees/me"))
+        {
+            getAs("colleague", "ADMIN", url).andExpect(status().isForbidden()).andExpect(jsonPath("$.message", containsString("not linked")));
+        }
+        getAs("admin", "ADMIN", "/users").andExpect(status().isOk());
     }
 
     @Test
