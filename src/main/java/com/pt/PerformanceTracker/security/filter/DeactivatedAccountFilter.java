@@ -16,10 +16,13 @@ import org.springframework.web.filter.OncePerRequestFilter;
 import tools.jackson.databind.ObjectMapper;
 
 import java.io.IOException;
+import java.util.Optional;
 
 /*
- * Blocks every request from a PMS user who is disabled or whose employee is
- * inactive, even while their Keycloak access token is still valid.
+ * Blocks every request from a PMS user who is disabled, whose employee is inactive
+ * or whose account was deleted, even while their Keycloak access token is still valid.
+ * A new installation has no PMS users yet, so accounts without one pass until the
+ * first active admin exists; otherwise nobody could create employees and run the sync.
  * Not a @Component: it is registered only inside the security filter chain.
  */
 @Slf4j
@@ -34,15 +37,18 @@ public class DeactivatedAccountFilter extends OncePerRequestFilter
     {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
 
-        if (authentication instanceof JwtAuthenticationToken jwtAuthenticationToken
-                && userRepository.isDeactivatedByKeycloakId(jwtAuthenticationToken.getToken().getSubject()))
+        String refusal = authentication instanceof JwtAuthenticationToken jwtAuthenticationToken
+                ? refusalFor(jwtAuthenticationToken.getToken().getSubject())
+                : null;
+
+        if (refusal != null)
         {
-            log.warn("Blocked request from deactivated account {} on {} {}", jwtAuthenticationToken.getToken().getSubject(), request.getMethod(), request.getRequestURI());
+            log.warn("Blocked request from deactivated or unlinked account {} on {} {}", authentication.getName(), request.getMethod(), request.getRequestURI());
 
             ApiResponse<?> apiResponse = ApiResponse.<Void>builder()
                     .success(false)
                     .status(HttpServletResponse.SC_FORBIDDEN)
-                    .message("Your account has been deactivated. Please contact HR.")
+                    .message(refusal)
                     .build();
 
             response.setStatus(HttpServletResponse.SC_FORBIDDEN);
@@ -52,5 +58,20 @@ public class DeactivatedAccountFilter extends OncePerRequestFilter
         }
 
         filterChain.doFilter(request, response);
+    }
+
+    /* The message to refuse this account with, or null when it may continue. */
+    private String refusalFor(String keycloakId)
+    {
+        Optional<Boolean> access = userRepository.findAccessByKeycloakId(keycloakId);
+
+        if (access.isPresent())
+        {
+            return access.get() ? null : "Your account has been deactivated. Please contact HR.";
+        }
+
+        return userRepository.existsActiveAdmin()
+                ? "Your account is not linked to an employee record in the Performance Tracker. Please contact HR."
+                : null;
     }
 }
